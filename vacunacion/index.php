@@ -299,10 +299,13 @@ if ($consultarAplicaciones) {
                                             <td><?php echo htmlspecialchars($paciente["ap_pat"] . " " . $paciente["ap_mat"] . " " . $paciente["nombres"]); ?></td>
                                             <td><?php echo htmlspecialchars($paciente["fecha_nacimiento"]); ?></td>
                                             <td><?php echo htmlspecialchars($paciente["curp"] ?? ""); ?></td>
-                                            <td>
+                                            <td style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                                <a href="expediente.php?id=<?php echo urlencode($paciente["id_paciente"]); ?>" class="boton-tabla" style="background: #17a2b8;">
+                                                    Ver expediente
+                                                </a>
                                                 <?php if ($soloConsulta): ?>
                                                 <a href="../censo/index.php?id_paciente=<?php echo urlencode($paciente["id_paciente"]); ?>" class="boton-tabla">
-                                                    Consultar expediente
+                                                    Consultar censo
                                                 </a>
                                                 <?php else: ?>
                                                 <a href="registrar_vacuna.php?id=<?php echo urlencode($paciente["id_paciente"]); ?>" class="boton-tabla">
