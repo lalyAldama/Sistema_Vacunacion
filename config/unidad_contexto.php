@@ -4,7 +4,7 @@ require_once __DIR__ . "/seguridad.php";
 function unidadObtenerContexto(mysqli $conexion): array
 {
     $rol = $_SESSION["nombre_rol"] ?? "";
-    if ($rol === "Personal de unidad") {
+    if (in_array($rol, ["Personal de unidad", "Administrador_unidad"], true)) {
         $stmt = $conexion->prepare(
             "SELECT u.id_unidad, un.nombre_unidad
              FROM USUARIO u
@@ -92,14 +92,14 @@ function unidadExigirPermisoEscritura(): void
 
 function unidadEsPersonalDeUnidad(): bool
 {
-    return ($_SESSION["nombre_rol"] ?? "") === "Personal de unidad";
+    return in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true);
 }
 
 function unidadExigirPersonalDeUnidad(): void
 {
     if (!unidadEsPersonalDeUnidad()) {
         http_response_code(403);
-        exit("Esta función está disponible únicamente para el personal de unidad.");
+        exit("Esta función está disponible únicamente para el personal autorizado de la unidad.");
     }
 }
 

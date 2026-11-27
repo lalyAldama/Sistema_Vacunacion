@@ -59,4 +59,13 @@ require_once __DIR__ . "/config/seguridad_administrador.php";
         </span>
         <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
     </a>
+    <a class="menu-admin-enlace menu-admin-usuarios" href="exportar_importar/respaldo.php">
+        <span class="menu-admin-enlace-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path>
+            </svg>
+        </span>
+        <span><strong>Respaldar base de datos</strong><small>Descargar respaldo de la sede</small></span>
+        <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
+    </a>
 </section>

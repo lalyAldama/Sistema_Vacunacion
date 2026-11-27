@@ -5,9 +5,9 @@ if (!isset($_SESSION["id_usuario"])) {
     header("Location: ../login.php");
     exit();
 }
-if (($_SESSION["nombre_rol"] ?? "") !== "Personal de unidad") {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true)) {
     http_response_code(403);
-    exit("Esta función está disponible solo para personal de unidad.");
+    exit("Esta función está disponible únicamente para el personal autorizado de la unidad.");
 }
 
 require_once __DIR__ . "/../config/conexion.php";

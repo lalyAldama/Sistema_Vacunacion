@@ -11,6 +11,9 @@ require_once __DIR__ . "/../config/unidad_contexto.php";
 unidadExigirPersonalDeUnidad();
 $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = $contextoUnidad["id_unidad"];
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
+inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_aplicacion"] ?? null);
 require_once __DIR__ . "/funciones_vph.php";
 asegurarEsquemaVph($conexion);
 

@@ -5,9 +5,9 @@ if (!isset($_SESSION["id_usuario"])) {
     http_response_code(401);
     exit("Se requiere una sesión autenticada.");
 }
-if (($_SESSION["nombre_rol"] ?? "") !== "Personal de unidad") {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true)) {
     http_response_code(403);
-    exit("La exportación está disponible únicamente para el personal de unidad.");
+    exit("La exportación está disponible únicamente para el personal autorizado de la unidad.");
 }
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -18,6 +18,9 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
 $contextoUnidad = unidadObtenerContexto($conexion);
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
+inventarioInicialExigirConfirmado($conexion, (int)$contextoUnidad["id_unidad"]);
 require_once __DIR__ . "/funciones.php";
 $uuidInstalacion = asegurarEsquemaExportacionUnidad($conexion);
 $sqlMapaCorrecciones = "CREATE TABLE IF NOT EXISTS CORRECCION_MAPA_ENTIDAD (
@@ -125,6 +128,10 @@ $consultasDatos = [
                OR EXISTS (
                    SELECT 1 FROM APLICACION_VACUNA av
                    WHERE av.id_lote = l.id_lote AND av.id_unidad = {$idUnidadOrigen}
+               )
+               OR EXISTS (
+                   SELECT 1 FROM INVENTARIO_INICIAL_LOTE iil
+                   WHERE iil.id_lote = l.id_lote AND iil.id_unidad = {$idUnidadOrigen}
                ){$filtroVphLotes}
                ORDER BY l.id_lote",
     "APLICACION_VACUNA" => "SELECT av.* FROM APLICACION_VACUNA av
@@ -137,6 +144,9 @@ $consultasDatos = [
                                   OR (tipo_movimiento = 'Donación' AND id_unidad_receptora = {$idUnidadOrigen})
                                ORDER BY id_movimiento",
     "MOVIMIENTO_JERINGA" => "SELECT * FROM MOVIMIENTO_JERINGA WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_movimiento_jeringa",
+    "INVENTARIO_INICIAL" => "SELECT id_unidad, fecha_corte, confirmado_en FROM INVENTARIO_INICIAL WHERE id_unidad = {$idUnidadOrigen} AND confirmado_en IS NOT NULL",
+    "INVENTARIO_INICIAL_LOTE" => "SELECT id_unidad, id_lote, frascos_completos, dosis_abiertas FROM INVENTARIO_INICIAL_LOTE WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_lote",
+    "INVENTARIO_INICIAL_JERINGA" => "SELECT id_unidad, id_jeringa, cantidad FROM INVENTARIO_INICIAL_JERINGA WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_jeringa",
     "PALOTEO_GENERAL" => "SELECT id_paloteo, id_unidad, anio, mes, datos_json, id_usuario AS id_usuario_origen, actualizado_en FROM PALOTEO_GENERAL WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_paloteo",
     "PALOTEO_INFLUENZA" => "SELECT id_paloteo, id_unidad, anio, mes, datos_json, id_usuario AS id_usuario_origen, actualizado_en FROM PALOTEO_INFLUENZA WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_paloteo",
     "PALOTEO_COVID" => "SELECT id_paloteo, id_unidad, anio, mes, datos_json, id_usuario AS id_usuario_origen, actualizado_en FROM PALOTEO_COVID WHERE id_unidad = {$idUnidadOrigen} ORDER BY id_paloteo",
@@ -235,7 +245,7 @@ foreach ($consultasDatos as $tabla => $consulta) {
         }
         unset($filaDatos);
     }
-    if (in_array($tabla, ["APLICACION_VACUNA", "APLICACION_VPH_ANONIMA", "MOVIMIENTO_BIOLOGICO"], true)
+    if (in_array($tabla, ["APLICACION_VACUNA", "APLICACION_VPH_ANONIMA", "MOVIMIENTO_BIOLOGICO", "INVENTARIO_INICIAL_LOTE"], true)
         && isset($idsOrigenCorreccionPorTabla["LOTE"])) {
         foreach ($datosUnidad[$tabla] as &$filaDatos) {
             $idLoteLocal = (int)($filaDatos["id_lote"] ?? 0);
@@ -281,7 +291,7 @@ foreach ($datosUnidad as $tabla => $filas) {
 }
 $paquete = [
     "formato" => "sistema-vacunacion-unidad",
-    "version" => 2,
+    "version" => $datosUnidad["INVENTARIO_INICIAL"] ? 3 : 2,
     "generado_en_utc" => gmdate("Y-m-d\TH:i:s\Z"),
     "unidad_origen" => [
         "id_local" => (int)$unidadOrigen["id_unidad"],

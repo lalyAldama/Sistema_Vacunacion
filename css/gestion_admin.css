@@ -162,6 +162,17 @@
     max-width: none;
 }
 
+.gestion-acciones .configuracion-enviar {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+}
+
+.gestion-acciones .configuracion-enviar:hover,
+.gestion-acciones .configuracion-enviar:focus-visible {
+    color: #FFFFFF;
+}
+
 .configuracion-seccion {
     margin: 24px 0;
 }

@@ -46,7 +46,7 @@ if ($vistaProductividad) {
          FROM USUARIO u
          INNER JOIN ROL r ON r.id_rol = u.id_rol
          WHERE u.id_unidad = ?
-           AND r.nombre_rol = 'Personal de unidad'
+           AND r.nombre_rol IN ('Personal de unidad', 'Administrador_unidad')
          ORDER BY u.ap_pat, u.ap_mat, u.nombre"
     );
     if (!$stmtEnfermeros) {

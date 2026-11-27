@@ -1,19 +1,23 @@
-
 <?php
 require_once __DIR__ . "/config/seguridad.php";
-define("FORZAR_CONEXION_LOCAL", true);
-require_once "config/conexion.php";
-$conexionLocal = $conexion;
-define("CENTRAL_CONNECTION_OPTIONAL", true);
-require_once __DIR__ . "/config/conexion_bd_central.php";
-$conexionCentral = $conexionCentralDisponible ? $conexion : null;
-$conexion = $conexionLocal;
+require_once __DIR__ . "/config/conexion_unidad.php";
+require_once __DIR__ . "/usuarios/enfermeros_funciones.php";
 
 $mensaje = isset($_GET["sesion"]) && $_GET["sesion"] === "expirada"
     ? "Tu sesión expiró. Inicia sesión nuevamente."
     : "";
+if (($_GET["sesion"] ?? "") === "desactivada") {
+    $mensaje = "La cuenta ya no está activa. Consulta con el personal de tu unidad.";
+}
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    define("CENTRAL_CONNECTION_OPTIONAL", true);
+    require_once __DIR__ . "/config/conexion_bd_central.php";
+    $conexionCentral = $conexionCentralDisponible ? $conexion : null;
+    if (!$conexionCentral) {
+        error_log("No se pudo conectar a la base central durante el inicio de sesión.");
+    }
+
     $nombre_usuario = is_string($_POST["nombre_usuario"] ?? null)
         ? trim($_POST["nombre_usuario"])
         : "";
@@ -66,15 +70,24 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $usuario = null;
         }
     } else {
-        $usuarioLocal = $nombre_usuario === ""
-            ? null
-            : $autenticarEnBase($conexionLocal, $nombre_usuario);
-        $rolLocalEsPersonal = $usuarioLocal
-            && $usuarioLocal["nombre_rol"] === "Personal de unidad";
-        $usuario = $rolLocalEsPersonal
-            && password_verify($contrasena, $usuarioLocal["contrasena"])
-                ? $usuarioLocal
-                : null;
+        try {
+            $conexionLocal = conexionAbrirUnidad();
+            enfermerosAsegurarTabla($conexionLocal);
+            $usuarioLocal = $nombre_usuario === ""
+                ? null
+                : $autenticarEnBase($conexionLocal, $nombre_usuario);
+            $rolLocalEsPersonal = $usuarioLocal
+                && in_array($usuarioLocal["nombre_rol"], ["Personal de unidad", "Administrador_unidad"], true);
+            $usuario = $rolLocalEsPersonal
+                && password_verify($contrasena, $usuarioLocal["contrasena"])
+                && enfermerosCuentaActiva($conexionLocal, (int)$usuarioLocal["id_usuario"], $usuarioLocal["nombre_rol"])
+                    ? $usuarioLocal
+                    : null;
+        } catch (mysqli_sql_exception | RuntimeException $error) {
+            error_log("No se pudo acceder a la base de unidad durante el inicio de sesión: " . $error->getMessage());
+            http_response_code(503);
+            exit("No fue posible consultar la base de datos de la unidad. Contacta al administrador del sistema.");
+        }
     }
 
     if ($usuario) {
@@ -89,7 +102,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         header("Location: menu.php");
         exit();
     } else {
-        $mensaje = "Usuario o contraseña incorrectos.";
+        if (!$conexionCentral) {
+            http_response_code(503);
+            $mensaje = "No fue posible consultar la base central. Inténtalo más tarde o contacta al administrador del sistema.";
+        } else {
+            $mensaje = "Usuario o contraseña incorrectos.";
+        }
     }
 }
 ?>
@@ -99,7 +117,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iniciar sesión | Sistema de Vacunación</title>
+    <title>Iniciar sesión | VacuWeb</title>
 
     <link rel="stylesheet" href="css/login.css">
 </head>
@@ -117,7 +135,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 </svg>
             </div>
 
-            <h1>Vacunación</h1>
+            <h1>VacuWeb</h1>
             <p>DISTRITO III</p>
 
             <div class="login-linea"></div>

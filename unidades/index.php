@@ -98,6 +98,7 @@ try {
         <label for="nombre_unidad">Nombre de la unidad</label>
         <input id="nombre_unidad" name="nombre_unidad" type="text" maxlength="150" required
                value="<?php echo htmlspecialchars($nombreUnidad, ENT_QUOTES, "UTF-8"); ?>">
+        <button type="submit">Registrar unidad</button>
     </form>
     <h2>Unidades registradas</h2>
     <?php if (!$unidades): ?>

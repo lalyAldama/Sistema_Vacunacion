@@ -99,10 +99,10 @@ try {
 
     // =========================
     // TUTOR
-    // SOLO PARA 0-9 AÑOS
+    // SOLO PARA 0-19 AÑOS
     // =========================
 
-    if($edad <= 9){
+    if($edad <= 19){
 
         $tutor_ap_pat = strtoupper($_POST["tutor_ap_pat"]);
         $tutor_ap_mat = strtoupper($_POST["tutor_ap_mat"]);

@@ -37,6 +37,30 @@ if (!empty($_SESSION["id_usuario"]) && $archivoActual !== "login.php" && $archiv
         exit();
     }
 
+    if (in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true)) {
+        require_once __DIR__ . "/conexion_unidad.php";
+        require_once __DIR__ . "/../usuarios/enfermeros_funciones.php";
+        try {
+            $conexionEstado = conexionAbrirUnidad();
+            enfermerosAsegurarTabla($conexionEstado);
+            $cuentaActiva = enfermerosCuentaActiva($conexionEstado, (int)$_SESSION["id_usuario"], $_SESSION["nombre_rol"]);
+            $conexionEstado->close();
+        } catch (Throwable $e) {
+            error_log("No se pudo comprobar el estado de la cuenta: " . $e->getMessage());
+            http_response_code(503);
+            exit("No se pudo comprobar el estado de la cuenta. Inténtalo más tarde.");
+        }
+        if (!$cuentaActiva) {
+            session_unset();
+            session_destroy();
+            $raizAplicacion = realpath(__DIR__ . "/..");
+            $raizDocumentos = realpath($_SERVER["DOCUMENT_ROOT"] ?? "");
+            $rutaBase = $raizAplicacion && $raizDocumentos
+                ? str_replace("\\", "/", substr($raizAplicacion, strlen($raizDocumentos))) : "";
+            header("Location: " . rtrim($rutaBase, "/") . "/login.php?sesion=desactivada");
+            exit();
+        }
+    }
     $_SESSION["ultima_actividad"] = $ahora;
 }
 

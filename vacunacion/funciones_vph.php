@@ -260,6 +260,13 @@ function obtenerExistenciaVph($conexion, $idLote, $idUnidad)
 {
     $sql = "SELECT p.dosis_por_frasco,
                    COALESCE((
+                       SELECT iil.frascos_completos * p.dosis_por_frasco + iil.dosis_abiertas
+                       FROM INVENTARIO_INICIAL_LOTE iil
+                       INNER JOIN INVENTARIO_INICIAL ii ON ii.id_unidad = iil.id_unidad
+                       WHERE iil.id_lote = l.id_lote AND iil.id_unidad = ?
+                         AND ii.confirmado_en IS NOT NULL
+                   ), 0) / p.dosis_por_frasco +
+                   COALESCE((
                        SELECT SUM(
                            CASE
                                WHEN mb.tipo_movimiento = 'Entrada'
@@ -297,7 +304,8 @@ function obtenerExistenciaVph($conexion, $idLote, $idUnidad)
         die("Error al preparar la verificación de existencias VPH: " . $conexion->error);
     }
     $stmt->bind_param(
-        "iiiiiii",
+        "iiiiiiii",
+        $idUnidad,
         $idUnidad,
         $idUnidad,
         $idUnidad,

@@ -12,6 +12,9 @@ require_once __DIR__ . "/../exportar_importar/correcciones_funciones.php";
 $contextoUnidad = unidadObtenerContexto($conexion);
 unidadExigirPermisoEscritura();
 $idUnidad = $contextoUnidad["id_unidad"];
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
+inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_movimiento"] ?? null);
 correccionesAsegurarRegistroCentral($conexion);
 require_once __DIR__ . "/../vacunacion/funciones_vph.php";
 asegurarEsquemaVph($conexion);
@@ -25,6 +28,13 @@ $fechaHoy = date("Y-m-d");
 
 function obtenerExistencia($conexion, $idLote, $idUnidad) {
     $sql = "SELECT p.dosis_por_frasco,
+                   COALESCE((
+                       SELECT iil.frascos_completos * p.dosis_por_frasco + iil.dosis_abiertas
+                       FROM INVENTARIO_INICIAL_LOTE iil
+                       INNER JOIN INVENTARIO_INICIAL ii ON ii.id_unidad = iil.id_unidad
+                       WHERE iil.id_lote = l.id_lote AND iil.id_unidad = ?
+                         AND ii.confirmado_en IS NOT NULL
+                   ), 0) / p.dosis_por_frasco +
                    COALESCE((
                        SELECT SUM(
                            CASE
@@ -63,7 +73,8 @@ function obtenerExistencia($conexion, $idLote, $idUnidad) {
 
     $stmt = $conexion->prepare($sql);
     $stmt->bind_param(
-        "iiiiiii",
+        "iiiiiiii",
+        $idUnidad,
         $idUnidad,
         $idUnidad,
         $idUnidad,

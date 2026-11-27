@@ -1,11 +1,17 @@
 <?php
 
-function conexionAbrirUnidad(): mysqli
+function conexionAbrirUnidad(?array &$datosConexion = null): mysqli
 {
     $servidor = "localhost";
     $usuario = "root";
     $contrasena = "123456789";
     $baseDatos = "bd_unidad_vacunacion";
+    $datosConexion = [
+        "servidor" => $servidor,
+        "usuario" => $usuario,
+        "contrasena" => $contrasena,
+        "base_datos" => $baseDatos
+    ];
 
     $conexion = new mysqli(
         $servidor,
@@ -15,11 +21,11 @@ function conexionAbrirUnidad(): mysqli
     );
 
     if ($conexion->connect_error) {
-        die("Error de conexión: " . $conexion->connect_error);
+        throw new RuntimeException("Error de conexión: " . $conexion->connect_error);
     }
 
     if (!$conexion->set_charset("utf8mb4")) {
-        die("No fue posible configurar la conexión de la unidad: " . $conexion->error);
+        throw new RuntimeException("No fue posible configurar la conexión de la unidad: " . $conexion->error);
     }
 
     return $conexion;

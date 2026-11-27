@@ -15,6 +15,9 @@ require_once __DIR__ . "/../config/unidad_contexto.php";
 unidadExigirPersonalDeUnidad();
 $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = $contextoUnidad["id_unidad"];
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
+inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_aplicacion"] ?? null);
 unidadAsegurarUnidadEnPacienteCenso($conexion);
 require_once __DIR__ . "/funciones_vph.php";
 asegurarEsquemaVph($conexion);
@@ -33,27 +36,6 @@ if(!isset($_GET["id"]) || empty($_GET["id"])) {
 }
 
 $id_paciente = $_GET["id"];
-
-function categoriaPresentacion($nombre)
-{
-    $nombre = mb_strtolower((string)$nombre, "UTF-8");
-    $nombre = strtr($nombre, [
-        "á" => "a",
-        "é" => "e",
-        "í" => "i",
-        "ó" => "o",
-        "ú" => "u"
-    ]);
-
-    if (str_contains($nombre, "pediatr")) {
-        return "pediatrica";
-    }
-    if (str_contains($nombre, "adult")) {
-        return "adulta";
-    }
-
-    return "";
-}
 
 function normalizarNombreBiologico($nombre)
 {
@@ -237,22 +219,6 @@ if(!$resultadoLotes) {
     die("Error al consultar lotes: " . $conexion->error);
 }
 
-$presentacionesPorBiologico = [];
-$resultadoPresentaciones = $conexion->query(
-    "SELECT id_biologico, nombre_presentacion FROM PRESENTACION"
-);
-if (!$resultadoPresentaciones) {
-    die("Error al consultar presentaciones: " . $conexion->error);
-}
-while ($presentacion = $resultadoPresentaciones->fetch_assoc()) {
-    $idBiologicoPresentacion = (string)$presentacion["id_biologico"];
-    $categoria = categoriaPresentacion($presentacion["nombre_presentacion"]);
-    if ($categoria !== "") {
-        $presentacionesPorBiologico[$idBiologicoPresentacion][$categoria] = true;
-    }
-}
-$resultadoPresentaciones->free();
-
 $lotesArray = [];
 while ($lote = $resultadoLotes->fetch_assoc()) {
     $lotesArray[] = [
@@ -261,8 +227,7 @@ while ($lote = $resultadoLotes->fetch_assoc()) {
         "numero_lote" => $lote["numero_lote"],
         "fecha_caducidad" => $lote["fecha_caducidad"],
         "nombre_biologico" => $lote["nombre_biologico"],
-        "nombre_presentacion" => $lote["nombre_presentacion"],
-        "categoria_presentacion" => categoriaPresentacion($lote["nombre_presentacion"])
+        "nombre_presentacion" => $lote["nombre_presentacion"]
     ];
 }
 $resultadoLotes->free();
@@ -503,6 +468,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $sqlValidar = "SELECT
                         ebd.id_esquema_biologico_dosis,
+                        ebd.id_dosis,
                         d.nombre_dosis
                    FROM ESQUEMA_BIOLOGICO_DOSIS ebd
                    INNER JOIN ESQUEMA_BIOLOGICO eb
@@ -754,23 +720,6 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
 
-    $categoriasPresentacion = $presentacionesPorBiologico[(string)$idBiologicoLote] ?? [];
-    if (isset($categoriasPresentacion["pediatrica"], $categoriasPresentacion["adulta"])) {
-        $edadDias = edadActualEnDias($paciente["fecha_nacimiento"]);
-        if ($edadDias === null) {
-            die("No se pudo determinar la edad del paciente para validar la presentación.");
-        }
-
-        $categoriaEsperada = $edadDias <= 7 ? "pediatrica" : "adulta";
-        $categoriaSeleccionada = categoriaPresentacion($loteValidado["nombre_presentacion"]);
-        if ($categoriaSeleccionada !== $categoriaEsperada) {
-            die(
-                $categoriaEsperada === "pediatrica"
-                    ? "Para pacientes de 0 a 7 días debe seleccionar un lote de presentación pediátrica."
-                    : "Para pacientes mayores de 7 días debe seleccionar un lote de presentación adulta."
-            );
-        }
-    }
 
 
     // =====================================================
@@ -778,9 +727,14 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     // =====================================================
 
     $sqlVerificarDuplicado = "SELECT COUNT(*) as cantidad
-                              FROM APLICACION_VACUNA
-                              WHERE id_paciente = ?
-                              AND id_esquema_biologico_dosis = ?";
+                              FROM APLICACION_VACUNA av
+                              INNER JOIN ESQUEMA_BIOLOGICO_DOSIS anterior
+                                  ON anterior.id_esquema_biologico_dosis = av.id_esquema_biologico_dosis
+                              INNER JOIN ESQUEMA_BIOLOGICO bio_anterior
+                                  ON bio_anterior.id_esquema_biologico = anterior.id_esquema_biologico
+                              WHERE av.id_paciente = ?
+                              AND anterior.id_dosis = ?
+                              AND bio_anterior.id_biologico = ?";
 
     $stmtVerificarDuplicado = $conexion->prepare($sqlVerificarDuplicado);
 
@@ -789,12 +743,15 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
     $stmtVerificarDuplicado->bind_param(
-        "si",
+        "sii",
         $id_paciente,
-        $id_esquema_biologico_dosis
+        $dosisValidada["id_dosis"],
+        $id_biologico
     );
 
-    $stmtVerificarDuplicado->execute();
+    if (!$stmtVerificarDuplicado->execute()) {
+        die("Error al verificar dosis duplicada: " . $stmtVerificarDuplicado->error);
+    }
 
     $resultadoVerificarDuplicado = $stmtVerificarDuplicado->get_result();
     $filaVerificacion = $resultadoVerificarDuplicado->fetch_assoc();
@@ -1119,9 +1076,6 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         echo json_encode($biologicosConPreguntaReemplazo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     ?>;
 
-    const presentacionesPorBiologico = <?php
-        echo json_encode($presentacionesPorBiologico, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-    ?>;
 </script>
 
 <script src="js/vacunacion.js?v=<?php echo (int)filemtime(__DIR__ . "/js/vacunacion.js"); ?>"></script>

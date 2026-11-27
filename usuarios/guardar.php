@@ -4,7 +4,12 @@ require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/conexion_unidad.php";
 
 $conexionCentral = $conexion;
-$conexionUnidad = conexionAbrirUnidad();
+$conexionUnidad = null;
+try {
+    $conexionUnidad = conexionAbrirUnidad();
+} catch (mysqli_sql_exception | RuntimeException $error) {
+    error_log("No se pudo consultar la base local al gestionar usuarios centrales: " . $error->getMessage());
+}
 $errorFormulario = "";
 
 if (isset($_POST["guardar"])) {
@@ -37,8 +42,7 @@ if (isset($_POST["guardar"])) {
     $stmtRol->close();
 
     $conexionDestino = in_array($nombreRol, ["Administrador", "Supervisor"], true)
-        ? $conexionCentral
-        : ($nombreRol === "Personal de unidad" ? $conexionUnidad : null);
+        ? $conexionCentral : null;
 
     if (
         $errorFormulario === ""
@@ -61,7 +65,7 @@ if (isset($_POST["guardar"])) {
     }
 
     if ($errorFormulario === "") {
-        foreach ([$conexionCentral, $conexionUnidad] as $conexionRevision) {
+        foreach (array_filter([$conexionCentral, $conexionUnidad]) as $conexionRevision) {
             $stmtDuplicado = $conexionRevision->prepare(
                 "SELECT 1 FROM USUARIO WHERE nombre_usuario = ? LIMIT 1"
             );
@@ -101,25 +105,6 @@ if (isset($_POST["guardar"])) {
 
     if ($errorFormulario === "") {
         $idRolDestino = $idRol;
-        if ($conexionDestino === $conexionUnidad) {
-            $stmtRolDestino = $conexionUnidad->prepare(
-                "SELECT id_rol FROM ROL WHERE nombre_rol = ? LIMIT 1"
-            );
-            if (!$stmtRolDestino) {
-                die("No se pudo validar el rol en la base de unidad: " . $conexionUnidad->error);
-            }
-            $stmtRolDestino->bind_param("s", $nombreRol);
-            if (!$stmtRolDestino->execute()) {
-                die("No se pudo validar el rol en la base de unidad: " . $stmtRolDestino->error);
-            }
-            $rolDestino = $stmtRolDestino->get_result()->fetch_assoc();
-            $stmtRolDestino->close();
-            if (!$rolDestino) {
-                $errorFormulario = "El rol no existe en la base de unidad.";
-            } else {
-                $idRolDestino = (int)$rolDestino["id_rol"];
-            }
-        }
     }
 
     if ($errorFormulario === "") {
@@ -154,7 +139,7 @@ if (isset($_POST["guardar"])) {
 }
 
 $resultadoRoles = $conexionCentral->query(
-    "SELECT id_rol, nombre_rol FROM ROL ORDER BY id_rol"
+    "SELECT id_rol, nombre_rol FROM ROL WHERE nombre_rol IN ('Administrador', 'Supervisor') ORDER BY id_rol"
 );
 if (!$resultadoRoles) {
     die("No se pudieron cargar los roles: " . $conexionCentral->error);
@@ -169,7 +154,9 @@ if (!$resultadoUnidades) {
 }
 $unidades = $resultadoUnidades->fetch_all(MYSQLI_ASSOC);
 $resultadoUnidades->free();
-$conexionUnidad->close();
+if ($conexionUnidad) {
+    $conexionUnidad->close();
+}
 ?>
 
 <!DOCTYPE html>
@@ -195,6 +182,9 @@ $conexionUnidad->close();
             <p class="gestion-mensaje-error" role="alert">
                 <?php echo htmlspecialchars($errorFormulario, ENT_QUOTES, "UTF-8"); ?>
             </p>
+        <?php endif; ?>
+        <?php if (!$conexionUnidad): ?>
+            <p class="configuracion-alerta">La base de unidad no está disponible en este equipo; solo se comprobarán nombres de usuario de la sede.</p>
         <?php endif; ?>
         <form class="gestion-formulario" action="guardar.php" method="POST">
             <label>Nombre de usuario</label>

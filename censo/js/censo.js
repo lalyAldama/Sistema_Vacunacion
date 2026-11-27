@@ -178,9 +178,9 @@ function actualizarTutor() {
     }
 
 
-    // PACIENTE DE 0 A 9 AÑOS
+    // PACIENTE DE 0 A 19 AÑOS
 
-    if(años >= 0 && años <= 9) {
+    if(años >= 0 && años <= 19) {
 
         datosTutor.style.display = "block";
         telefonoPaciente.required= false;
@@ -202,7 +202,7 @@ function actualizarTutor() {
 
     }
 
-    // PACIENTE DE 10 AÑOS O MÁS
+    // PACIENTE DE 20 AÑOS O MÁS
 
     else {
 
@@ -220,6 +220,7 @@ function actualizarTutor() {
 }
 
 fechaNacimiento.addEventListener("change", actualizarTutor);
+actualizarTutor();
 
 // =========================
 // FORMATO DE TELÉFONO

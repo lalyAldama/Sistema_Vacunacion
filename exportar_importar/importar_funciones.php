@@ -143,7 +143,7 @@ function importacionValidarPaquete(array $sobre, string $contrasena): array
     if (
         !is_array($paquete)
         || ($paquete["formato"] ?? null) !== "sistema-vacunacion-unidad"
-        || ($paquete["version"] ?? null) !== 2
+        || !in_array($paquete["version"] ?? null, [2, 3], true)
         || !is_array($paquete["unidad_origen"] ?? null)
         || !is_array($paquete["catalogos"] ?? null)
         || !is_array($paquete["datos_unidad"] ?? null)
@@ -177,6 +177,9 @@ function importacionValidarPaquete(array $sobre, string $contrasena): array
         "INFORME_ANUAL_ENCABEZADO", "CENSO_CONFIGURACION", "CENSO_HISTORIAL",
         "UNIDAD"
     ];
+    if ($paquete["version"] === 3) {
+        array_push($tablasDatos, "INVENTARIO_INICIAL", "INVENTARIO_INICIAL_LOTE", "INVENTARIO_INICIAL_JERINGA");
+    }
     $tablasCatalogo = [
         "ESQUEMA", "CENSO", "BIOLOGICO", "DOSIS", "ESQUEMA_BIOLOGICO",
         "ESQUEMA_BIOLOGICO_DOSIS", "COMORBILIDAD", "JERINGA"
@@ -234,19 +237,37 @@ function importacionValidarPaquete(array $sobre, string $contrasena): array
     return $paquete;
 }
 
-function importacionObtenerUnidad(mysqli $conexion, int $idUnidadOrigen, string $uuid, int $idUnidadDestino): array
+function importacionBuscarUnidadPorNombre(mysqli $conexion, string $nombre): array
 {
+    if (trim($nombre) === "") {
+        importacionLanzarError("El nombre de la unidad del paquete está vacío.");
+    }
     $stmtUnidad = importacionConsultar(
         $conexion,
-        "SELECT id_unidad, nombre_unidad FROM UNIDAD WHERE id_unidad = ? LIMIT 1",
-        "i",
-        [$idUnidadDestino]
+        "SELECT id_unidad, nombre_unidad FROM UNIDAD WHERE nombre_unidad = ? LIMIT 2",
+        "s",
+        [$nombre]
     );
-    $unidadDestino = $stmtUnidad->get_result()->fetch_assoc();
+    $resultado = $stmtUnidad->get_result();
+    $unidadDestino = $resultado->fetch_assoc();
+    $duplicada = $resultado->fetch_assoc();
     $stmtUnidad->close();
     if (!$unidadDestino) {
-        importacionLanzarError("La unidad central seleccionada ya no existe.");
+        importacionLanzarError(
+            "La unidad «" . $nombre . "» no existe en la base central. Regístrala con el mismo nombre antes de importar."
+        );
     }
+    if ($duplicada) {
+        importacionLanzarError(
+            "Hay varias unidades centrales con el nombre «" . $nombre . "». Corrige el catálogo antes de importar."
+        );
+    }
+    return $unidadDestino;
+}
+
+function importacionObtenerUnidad(mysqli $conexion, int $idUnidadOrigen, string $uuid, string $nombreUnidadOrigen): array
+{
+    $unidadDestino = importacionBuscarUnidadPorNombre($conexion, $nombreUnidadOrigen);
 
     if (!$conexion->query(
         "CREATE TABLE IF NOT EXISTS IMPORTACION_REGISTRO (
@@ -266,6 +287,24 @@ function importacionObtenerUnidad(mysqli $conexion, int $idUnidadOrigen, string 
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     )) {
         importacionLanzarError("No se pudo preparar la bitácora de importación: " . $conexion->error);
+    }
+
+    $stmtAnterior = importacionConsultar(
+        $conexion,
+        "SELECT id_unidad_destino FROM IMPORTACION_REGISTRO
+         WHERE uuid_instalacion = ? AND id_unidad_origen = ? AND id_unidad_destino <> ?
+         LIMIT 1",
+        "sii",
+        [$uuid, $idUnidadOrigen, (int)$unidadDestino["id_unidad"]]
+    );
+    $destinoAnterior = $stmtAnterior->get_result()->fetch_assoc();
+    $stmtAnterior->close();
+    if ($destinoAnterior) {
+        importacionLanzarError(
+            "Esta instalación y unidad ya tienen registros importados a otra unidad central (ID "
+            . (int)$destinoAnterior["id_unidad_destino"]
+            . "). Revisa la importación anterior antes de continuar; no se modificaron datos."
+        );
     }
 
     return [
@@ -438,20 +477,7 @@ function importacionAsegurarCatalogosGlobales(mysqli $conexion, array $paquete):
         if (!isset($unidad["id_unidad"], $unidad["nombre_unidad"])) {
             importacionLanzarError("La lista de unidades del paquete está incompleta.");
         }
-        $stmt = importacionConsultar(
-            $conexion,
-            "SELECT id_unidad FROM UNIDAD WHERE nombre_unidad = ? LIMIT 1",
-            "s",
-            [(string)$unidad["nombre_unidad"]]
-        );
-        $encontrada = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if (!$encontrada) {
-            importacionLanzarError(
-                "La unidad de referencia «" . (string)$unidad["nombre_unidad"]
-                . "» no existe en la base central."
-            );
-        }
+        importacionBuscarUnidadPorNombre($conexion, (string)$unidad["nombre_unidad"]);
     }
     if (!$origenEncontrado) {
         importacionLanzarError("No coincide la unidad de origen con la lista de unidades exportada.");
@@ -468,17 +494,8 @@ function importacionMapaUnidad(mysqli $conexion, array $paquete, array $contexto
         if ((int)($unidad["id_unidad"] ?? 0) !== (int)$idUnidadPaquete) {
             continue;
         }
-        $stmt = importacionConsultar(
-            $conexion,
-            "SELECT id_unidad FROM UNIDAD WHERE nombre_unidad = ? LIMIT 1",
-            "s",
-            [(string)$unidad["nombre_unidad"]]
-        );
-        $fila = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if ($fila) {
-            return (int)$fila["id_unidad"];
-        }
+        $fila = importacionBuscarUnidadPorNombre($conexion, (string)$unidad["nombre_unidad"]);
+        return (int)$fila["id_unidad"];
     }
 
     importacionLanzarError("El paquete referencia una unidad que no se pudo resolver.");
@@ -736,6 +753,114 @@ function importacionEjecutar(
         );
     }
     $resumen["LOTE"] = count($paquete["datos_unidad"]["LOTE"]);
+
+    if ($paquete["version"] === 3) {
+        $cabeceras = $paquete["datos_unidad"]["INVENTARIO_INICIAL"];
+        if (count($cabeceras) !== 1 || !is_array($cabeceras[0])) {
+            importacionLanzarError("El paquete debe contener un inventario inicial confirmado.");
+        }
+        $cabecera = $cabeceras[0];
+        $fechaCorte = $cabecera["fecha_corte"] ?? null;
+        $fecha = is_string($fechaCorte) ? DateTimeImmutable::createFromFormat("!Y-m-d", $fechaCorte) : false;
+        if (!$fecha || $fecha->format("Y-m-d") !== $fechaCorte
+            || $fecha->modify("+1 day")->format("d") !== "01"
+            || empty($cabecera["confirmado_en"])
+            || (int)($cabecera["id_unidad"] ?? 0) !== $contexto["id_origen"]) {
+            importacionLanzarError("El inventario inicial contiene una fecha o unidad no válida.");
+        }
+        $stmt = importacionConsultar(
+            $conexion,
+            "SELECT fecha_corte, confirmado_en FROM INVENTARIO_INICIAL WHERE id_unidad = ? FOR UPDATE",
+            "i",
+            [$contexto["id_destino"]]
+        );
+        $existente = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        $mapaInventario = importacionBuscarMapa($conexion, $contexto, "INVENTARIO_INICIAL", (string)$contexto["id_origen"]);
+        if ($existente && ($mapaInventario === null || $existente["fecha_corte"] !== $fechaCorte
+            || $existente["confirmado_en"] === null)) {
+            importacionLanzarError("La unidad central ya tiene otro inventario inicial.");
+        }
+        if (!$existente) {
+            $stmt = importacionConsultar(
+                $conexion,
+                "INSERT INTO INVENTARIO_INICIAL (id_unidad, fecha_corte, confirmado_en) VALUES (?, ?, ?)",
+                "iss",
+                [$contexto["id_destino"], $fechaCorte, $cabecera["confirmado_en"]]
+            );
+            $stmt->close();
+        }
+        importacionGuardarMapa($conexion, $contexto, "INVENTARIO_INICIAL", (string)$contexto["id_origen"], (string)$contexto["id_destino"]);
+
+        $lotesInicialesVistos = [];
+        foreach ($paquete["datos_unidad"]["INVENTARIO_INICIAL_LOTE"] as $fila) {
+            $frascos = filter_var($fila["frascos_completos"] ?? null, FILTER_VALIDATE_INT);
+            $dosis = filter_var($fila["dosis_abiertas"] ?? null, FILTER_VALIDATE_INT);
+            if ((int)($fila["id_unidad"] ?? 0) !== $contexto["id_origen"]
+                || $frascos === false || $frascos < 0 || $frascos > 2147483647
+                || $dosis === false || $dosis < 0 || $dosis > 2147483647
+                || ($frascos === 0 && $dosis === 0)) {
+                importacionLanzarError("El inventario inicial contiene un lote no válido.");
+            }
+            $idLote = (int)importacionObtenerIdRelacionado($conexion, $contexto, "LOTE", $fila["id_lote"] ?? null);
+            if (isset($lotesInicialesVistos[$idLote])) {
+                importacionLanzarError("El inventario inicial contiene un lote duplicado.");
+            }
+            $lotesInicialesVistos[$idLote] = true;
+            $stmt = importacionConsultar(
+                $conexion,
+                "SELECT frascos_completos, dosis_abiertas FROM INVENTARIO_INICIAL_LOTE WHERE id_unidad = ? AND id_lote = ?",
+                "ii",
+                [$contexto["id_destino"], $idLote]
+            );
+            $existente = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($existente && ((int)$existente["frascos_completos"] !== $frascos || (int)$existente["dosis_abiertas"] !== $dosis)) {
+                importacionLanzarError("El inventario inicial importado no coincide con el ya confirmado.");
+            }
+            if (!$existente) {
+                $stmt = importacionConsultar(
+                    $conexion,
+                    "INSERT INTO INVENTARIO_INICIAL_LOTE (id_unidad, id_lote, frascos_completos, dosis_abiertas) VALUES (?, ?, ?, ?)",
+                    "iiii",
+                    [$contexto["id_destino"], $idLote, $frascos, $dosis]
+                );
+                $stmt->close();
+            }
+        }
+        $jeringasInicialesVistas = [];
+        foreach ($paquete["datos_unidad"]["INVENTARIO_INICIAL_JERINGA"] as $fila) {
+            $idJeringa = filter_var($fila["id_jeringa"] ?? null, FILTER_VALIDATE_INT);
+            $cantidad = filter_var($fila["cantidad"] ?? null, FILTER_VALIDATE_INT);
+            if ((int)($fila["id_unidad"] ?? 0) !== $contexto["id_origen"]
+                || $idJeringa === false || $idJeringa < 1 || isset($jeringasInicialesVistas[$idJeringa])
+                || $cantidad === false || $cantidad < 1 || $cantidad > 2147483647) {
+                importacionLanzarError("El inventario inicial contiene una jeringa no válida o duplicada.");
+            }
+            $jeringasInicialesVistas[$idJeringa] = true;
+            $stmt = importacionConsultar(
+                $conexion,
+                "SELECT cantidad FROM INVENTARIO_INICIAL_JERINGA WHERE id_unidad = ? AND id_jeringa = ?",
+                "ii",
+                [$contexto["id_destino"], $idJeringa]
+            );
+            $existente = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($existente && (int)$existente["cantidad"] !== $cantidad) {
+                importacionLanzarError("El inventario inicial de jeringas no coincide con el ya confirmado.");
+            }
+            if (!$existente) {
+                $stmt = importacionConsultar(
+                    $conexion,
+                    "INSERT INTO INVENTARIO_INICIAL_JERINGA (id_unidad, id_jeringa, cantidad) VALUES (?, ?, ?)",
+                    "iii",
+                    [$contexto["id_destino"], $idJeringa, $cantidad]
+                );
+                $stmt->close();
+            }
+        }
+        $resumen["INVENTARIO_INICIAL"] = 1;
+    }
 
     foreach ($paquete["datos_unidad"]["APLICACION_VACUNA"] as $fila) {
         $idOrigen = (string)($fila["id_aplicacion_vacuna"] ?? "");

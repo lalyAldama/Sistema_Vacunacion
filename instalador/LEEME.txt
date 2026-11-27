@@ -1,0 +1,55 @@
+INSTALACION DEL SISTEMA DE VACUNACION
+
+1. Instala XAMPP en C:\xampp, con PHP 8.1 o superior y las extensiones
+   mysqli, mbstring, zip, dom y calendar habilitadas. El instalador no
+   instala XAMPP automaticamente.
+2. Desde el panel de XAMPP inicia Apache y MySQL. La configuracion inicial
+   usa Apache en localhost, puerto 80, y MySQL local en el puerto habitual.
+3. Ejecuta este instalador. Al terminar, deja marcadas las opciones para
+   mostrar el codigo y abrir la pagina de configuracion.
+4. Copia el codigo de la ventana a la pagina, elige sede o unidad y escribe
+   los datos solicitados. El usuario de MySQL debe poder crear bases y
+   usuarios y conceder permisos. Crea una contrasena para el administrador
+   del sistema; es diferente de la contrasena de MySQL.
+5. Inicia sesion con la cuenta del administrador que acabas de crear.
+   Puedes seleccionar un acceso directo en el escritorio durante la
+   instalacion. Apache y MySQL deben estar iniciados para usar el sistema.
+
+El programa se instala en C:\xampp\htdocs\SistemaVacunacion. No sobrescribe
+esa carpeta. Crea bd_unidad_vacunacion y bd_central_vacunacion; si alguna
+ya existe, se detiene sin modificarla. No sirve para actualizar ni sustituir
+una instalacion existente. Cada unidad crea su propia identidad; nunca
+clones una base de unidad ya inicializada para instalar otra.
+
+El sistema crea una cuenta nueva de MySQL con acceso a ambas bases; no
+guarda la contrasena de la cuenta usada para instalar. La contrasena de
+la cuenta creada se guarda sin cifrar en un archivo PHP dentro de C:\xampp,
+fuera de htdocs. El instalador restringe los permisos del archivo a la
+cuenta que ejecuta Apache, SYSTEM y los administradores del equipo. Si
+cambias la cuenta de Apache, ajusta esos permisos. Protege tambien
+C:\xampp\tmp frente a otros usuarios. No distribuyas ese archivo ni
+respaldos con datos personales. Revisa tambien la seguridad y las
+actualizaciones de XAMPP y de la computadora.
+
+Si la instalacion falla despues de crear las bases, estas pueden quedar
+incompletas y el instalador no las borrara. No elimines una base existente
+sin revisar su contenido y respaldo; pide ayuda al administrador tecnico.
+Para obtener otro codigo, ejecuta desde la carpeta instalada:
+    C:\xampp\php\php.exe activar_inicializacion.php
+
+PARA REGENERAR EL INSTALADOR
+Desde la carpeta del proyecto, ejecuta:
+    C:\xampp\php\php.exe instalador\generar_datos.php
+    ISCC.exe instalador\instalador.iss
+El primer comando lee solamente la estructura y los catalogos permitidos de
+las bases configuradas en este proyecto. Revisa los catalogos antes de
+distribuirlos. No incluye pacientes, usuarios ni datos operativos.
+La intercalacion utf8mb4_0900_ai_ci de MySQL 8 se convierte a
+utf8mb4_unicode_ci para que las bases puedan crearse en MariaDB de XAMPP.
+Esto puede cambiar algunas reglas de comparacion y ordenacion de texto.
+La salida queda en dist\Instalador-Sistema-Vacunacion.exe. No uses este
+proceso como respaldo ni para actualizar una instalacion existente.
+
+Si una instalacion anterior no carga dosis o estilos de vacunacion, usa el
+paquete Reparar-Vacunacion.zip y sigue su archivo REPARAR_VACUNACION.txt.
+No vuelvas a inicializar ni elimines las bases de datos.

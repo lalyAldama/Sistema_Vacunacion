@@ -426,6 +426,10 @@ function administrarReglasCenso(array $censo): string
         </div>
     </header>
 
+    <div class="gestion-acciones">
+        <a class="btn configuracion-enviar" href="../exportar_importar/exportar_esquema.php">Enviar un esquema a las unidades</a>
+    </div>
+
     <?php if ($mensajeError !== ""): ?>
         <div class="configuracion-alerta error" role="alert"><?php echo administrarEsc($mensajeError); ?></div>
     <?php endif; ?>

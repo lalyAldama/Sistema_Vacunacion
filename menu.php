@@ -105,19 +105,23 @@ if ($esRolCoordinador) {
                 </summary>
                 <?php require __DIR__ . "/menu_admin.php"; ?>
             </details>
-        <?php } elseif ($rol === "Personal de unidad") { ?>
+        <?php } elseif ($rol === "Administrador_unidad") { ?>
             <details class="menu-admin-config">
-                <summary aria-label="Abrir acciones de personal de unidad" title="Acciones de personal de unidad">
+                <summary aria-label="Abrir acciones de administrador de unidad" title="Acciones de administrador de unidad">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path>
                         <path d="m19.4 15 .1.1a1.5 1.5 0 1 1-2.1 2.1l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.5 1.5 0 1 1-3 0v-.2a1.5 1.5 0 0 0-2.6-1.1l-.1.1a1.5 1.5 0 1 1-2.1-2.1l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.5 1.5 0 1 1 0-3h.2a1.5 1.5 0 0 0 1.1-2.6l-.1-.1a1.5 1.5 0 1 1 2.1-2.1l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.5 1.5 0 1 1 3 0v.2a1.5 1.5 0 0 0 2.6 1.1l.1-.1a1.5 1.5 0 1 1 2.1 2.1l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.5 1.5 0 1 1 0 3h-.2a1.5 1.5 0 0 0-1.1 2.6Z"></path>
                     </svg>
                 </summary>
-                <section class="menu-admin-panel" aria-label="Acciones de personal de unidad">
+                <section class="menu-admin-panel" aria-label="Acciones de administrador de unidad">
                     <div class="menu-admin-encabezado">
-                        <span>PERSONAL DE UNIDAD</span>
+                        <span>ADMINISTRADOR DE UNIDAD</span>
                         <h2>Acciones</h2>
                     </div>
+                    <a class="menu-admin-enlace" href="Inventario_inicial/index.php">
+                        <span><strong>Inventario inicial</strong><small>Registrar existencias al comenzar</small></span>
+                        <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
+                    </a>
                     <a class="menu-admin-enlace menu-admin-usuarios" href="usuarios/agregar_enfermero.php">
                         <span class="menu-admin-enlace-icono" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
@@ -126,9 +130,18 @@ if ($esRolCoordinador) {
                             </svg>
                         </span>
                         <span>
-                            <strong>Agregar enfermero</strong>
-                            <small>Crear una cuenta para esta unidad</small>
+                            <strong>Administrar enfermeros</strong>
+                            <small>Crear, editar o desactivar cuentas de esta unidad</small>
                         </span>
+                        <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
+                    </a>
+                    <a class="menu-admin-enlace menu-admin-usuarios" href="exportar_importar/respaldo.php">
+                        <span class="menu-admin-enlace-icono" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path>
+                            </svg>
+                        </span>
+                        <span><strong>Respaldar base de datos</strong><small>Descargar respaldo de esta unidad</small></span>
                         <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
                     </a>
                 </section>
@@ -160,6 +173,8 @@ if ($esRolCoordinador) {
                 <span class="menu-rol">Administrador</span>
             <?php } elseif ($rol === "Personal de unidad") { ?>
                 <span class="menu-rol">Personal de unidad</span>
+            <?php } elseif ($rol === "Administrador_unidad") { ?>
+                <span class="menu-rol">Administrador de unidad</span>
             <?php } elseif ($rol === "Supervisor") { ?>
                 <span class="menu-rol">Supervisor</span>
             <?php } ?>
@@ -190,7 +205,7 @@ if ($esRolCoordinador) {
                         <span class="menu-flecha" aria-hidden="true">›</span>
                     </a>
                 <?php } ?>
-            <?php } elseif ($rol === "Administrador" || $rol === "Supervisor" || $rol === "Personal de unidad") { ?>
+            <?php } elseif (in_array($rol, ["Administrador", "Supervisor", "Personal de unidad", "Administrador_unidad"], true)) { ?>
 
                 <a class="menu-tarjeta verde" href="censo/index.php">
                     <span class="menu-icono"><img src="iconos_menu/01_censo_nominal.png" alt=""></span>
@@ -208,7 +223,7 @@ if ($esRolCoordinador) {
                     <span class="menu-flecha">›</span>
                 </a>
 
-                <?php if ($rol === "Personal de unidad") { ?>
+                <?php if (in_array($rol, ["Personal de unidad", "Administrador_unidad"], true)) { ?>
                 <a class="menu-tarjeta rojo" href="vacunacion/index.php">
                     <span class="menu-icono"><img src="iconos_menu/03_aplicacion_vacunas.png" alt=""></span>
                     <span class="menu-texto">
@@ -258,13 +273,6 @@ if ($esRolCoordinador) {
                     <span class="menu-flecha">›</span>
                 </a>
 
-                <a class="menu-tarjeta naranja" href="consultas/index.php">
-                    <span class="menu-icono"><img src="iconos_menu/09_consultas.png" alt=""></span>
-                    <span class="menu-texto">
-                        <strong>Consultas</strong>
-                    </span>
-                    <span class="menu-flecha">›</span>
-                </a>
                 <a class="menu-tarjeta turquesa" href="bitacora/index.php">
                     <span class="menu-icono"><img src="iconos_menu/12_bitacora.png" alt=""></span>
                     <span class="menu-texto">
@@ -273,7 +281,7 @@ if ($esRolCoordinador) {
                     <span class="menu-flecha">›</span>
                 </a>
 
-                <?php if ($rol === "Personal de unidad") { ?>
+                <?php if (in_array($rol, ["Personal de unidad", "Administrador_unidad"], true)) { ?>
                 <a class="menu-tarjeta turquesa" href="exportar_importar/index.php">
                     <span class="menu-icono"><img src="iconos_menu/10_exportar_informacion.png" alt=""></span>
                     <span class="menu-texto">
@@ -287,6 +295,12 @@ if ($esRolCoordinador) {
                     <span class="menu-texto">
                         <strong>Actualizar información</strong>
                     </span>
+                    <span class="menu-flecha">›</span>
+                </a>
+
+                <a class="menu-tarjeta turquesa" href="exportar_importar/importar_esquema.php">
+                    <span class="menu-icono"><img src="iconos_menu/11_actualizar_informacion.png" alt=""></span>
+                    <span class="menu-texto"><strong>Importar esquema nuevo</strong></span>
                     <span class="menu-flecha">›</span>
                 </a>
 

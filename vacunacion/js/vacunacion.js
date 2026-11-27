@@ -180,31 +180,12 @@ function cargarLotes(idBiologico) {
         return;
     }
 
-    const presentaciones = presentacionesPorBiologico[String(idBiologico)] || {};
-    const tieneAmbasPresentaciones =
-        Object.prototype.hasOwnProperty.call(presentaciones, "pediatrica") &&
-        Object.prototype.hasOwnProperty.call(presentaciones, "adulta");
-    let categoriaEsperada = null;
-    if (tieneAmbasPresentaciones) {
-        if (edadPacienteEnDias === null) {
-            opcionInicial.textContent =
-                "NO SE PUEDE DETERMINAR LA EDAD PARA FILTRAR LAS PRESENTACIONES";
-            lote.disabled = true;
-            return;
-        }
-        categoriaEsperada = edadPacienteEnDias <= 7 ? "pediatrica" : "adulta";
-    }
-
     opcionInicial.textContent = "SELECCIONE UN LOTE";
     lote.disabled = false;
 
     let hayLotesDisponibles = false;
     datosLotes.forEach(function(item) {
-        if (
-            String(item.id_biologico) !== String(idBiologico) ||
-            (categoriaEsperada !== null &&
-                item.categoria_presentacion !== categoriaEsperada)
-        ) {
+        if (String(item.id_biologico) !== String(idBiologico)) {
             return;
         }
 
@@ -223,9 +204,7 @@ function cargarLotes(idBiologico) {
     });
 
     if (!hayLotesDisponibles) {
-        opcionInicial.textContent = tieneAmbasPresentaciones
-            ? "NO HAY LOTES DISPONIBLES PARA LA PRESENTACIÓN REQUERIDA"
-            : "NO HAY LOTES DISPONIBLES PARA ESTA VACUNA";
+        opcionInicial.textContent = "NO HAY LOTES DISPONIBLES PARA ESTA VACUNA";
     }
 }
 

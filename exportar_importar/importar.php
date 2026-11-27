@@ -11,21 +11,22 @@ if (($_SESSION["nombre_rol"] ?? "") !== "Supervisor") {
 }
 
 require_once __DIR__ . "/../config/conexion.php";
-require_once __DIR__ . "/../config/unidad_contexto.php";
 require_once __DIR__ . "/../vacunacion/funciones_vph.php";
 require_once __DIR__ . "/importar_funciones.php";
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
 asegurarClasificacionDpt($conexion);
 
-$contextoUnidad = unidadObtenerContexto($conexion);
 $idUsuarioCentral = (int)$_SESSION["id_usuario"];
 $tokenImportacion = hash_hmac(
     "sha256",
-    "importar_paquete|" . $contextoUnidad["id_unidad"],
+    "importar_paquete",
     $_SESSION["form_guard_secret"]
 );
 $mensajeError = "";
 $resumenImportacion = [];
 $unidadOrigen = null;
+$contextoImportacion = null;
 $transaccionIniciada = false;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -63,7 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $mensajeError = "El archivo debe ser .vax y no superar 50 MB.";
     } elseif ($confirmar !== "1") {
         http_response_code(400);
-        $mensajeError = "Confirma que deseas importar los datos en la unidad seleccionada.";
+        $mensajeError = "Confirma que deseas importar los datos a la unidad identificada por su nombre.";
     } else {
         try {
             $contenidoSobre = file_get_contents($archivo["tmp_name"]);
@@ -85,7 +86,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $conexion,
                 (int)$unidadOrigen["id_local"],
                 (string)$unidadOrigen["uuid_instalacion"],
-                (int)$contextoUnidad["id_unidad"]
+                (string)$unidadOrigen["nombre"]
             );
             if (!$conexion->begin_transaction()) {
                 importacionLanzarError("No se pudo iniciar una transacción para importar los datos.");
@@ -148,14 +149,11 @@ $escapar = static function ($valor): string {
 <body>
 <main>
     <h1>Importar información de una unidad</h1>
-    <p class="unidad">
-        Destino central:
-        <strong><?php echo $escapar($contextoUnidad["nombre_unidad"]); ?></strong>
-        (Unidad <?php echo (int)$contextoUnidad["id_unidad"]; ?>)
-    </p>
     <p>
         Selecciona el paquete cifrado que generó la unidad y escribe la contraseña
-        que te compartieron.
+        que te compartieron. El destino central se identificará automáticamente por el
+        nombre de la unidad incluido en el paquete, independientemente de la unidad
+        seleccionada en el menú.
     </p>
 
     <?php if ($mensajeError !== ""): ?>
@@ -169,7 +167,8 @@ $escapar = static function ($valor): string {
                 Se integró la información de
                 <strong><?php echo $escapar($unidadOrigen["nombre"] ?? "la unidad de origen"); ?></strong>
                 en
-                <strong><?php echo $escapar($contextoUnidad["nombre_unidad"]); ?></strong>.
+                <strong><?php echo $escapar($contextoImportacion["nombre_destino"]); ?></strong>
+                (ID <?php echo (int)$contextoImportacion["id_destino"]; ?>).
             </p>
             <ul class="conteos">
                 <?php foreach ($resumenImportacion as $tabla => $cantidad): ?>
@@ -191,7 +190,7 @@ $escapar = static function ($valor): string {
         </label>
         <label class="confirmacion">
             <input type="checkbox" name="confirmar_importacion" value="1" required>
-            <span>Confirmo que quiero importar el contenido a la unidad central indicada.</span>
+            <span>Confirmo que quiero importar el contenido a la unidad central identificada por su nombre.</span>
         </label>
         <div class="acciones">
             <button type="submit">Importar paquete</button>

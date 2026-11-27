@@ -110,9 +110,11 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     $id_tutor = $datos_tutorActual["id_tutor"] ?? null;
     $stmtTutorActual->close();
     
-    //ACTUALIZAR TUTOR
+    $edadPaciente = censoEdadEnAnios($fechaNacimientoPaciente);
 
-    if(!empty($id_tutor)){
+    // ACTUALIZAR O CREAR TUTOR
+
+    if ($edadPaciente <= 19) {
         $tutor_ap_pat= strtoupper(trim($_POST["tutor_ap_pat"] ?? ""));
         $tutor_ap_mat= strtoupper(trim($_POST["tutor_ap_mat"] ?? ""));
         $tutor_nombre= strtoupper(trim($_POST["tutor_nombre"] ?? ""));
@@ -129,23 +131,45 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             : null;
         $tutor_telefono = trim($_POST["tutor_telefono"] ?? "");
 
-        $sqlTutor= "UPDATE TUTOR SET ap_pat= ?, ap_mat = ?, nombres= ?, fecha_nacimiento = ?,
-                    telefono_tutor= ?, calle_tutor= ?, num_tutor= ?, colonia_tutor= ?, sexo =?,
-                    curp =? WHERE id_tutor = ? ";
+        if (!empty($id_tutor)) {
+            $sqlTutor= "UPDATE TUTOR SET ap_pat= ?, ap_mat = ?, nombres= ?, fecha_nacimiento = ?,
+                        telefono_tutor= ?, calle_tutor= ?, num_tutor= ?, colonia_tutor= ?, sexo =?,
+                        curp =? WHERE id_tutor = ? ";
 
-        $stmtTutor = $conexion->prepare($sqlTutor);
-        $stmtTutor->bind_param(
-            "ssssssssssi",
-            $tutor_ap_pat, $tutor_ap_mat, $tutor_nombre, $tutor_fecha_nacimiento, $tutor_telefono,
-            $calle_tutor, $num_tutor, $colonia_tutor, $tutor_sexo, $tutor_curp, $id_tutor
-        );
+            $stmtTutor = $conexion->prepare($sqlTutor);
+            $stmtTutor->bind_param(
+                "ssssssssssi",
+                $tutor_ap_pat, $tutor_ap_mat, $tutor_nombre, $tutor_fecha_nacimiento, $tutor_telefono,
+                $calle_tutor, $num_tutor, $colonia_tutor, $tutor_sexo, $tutor_curp, $id_tutor
+            );
 
-        $stmtTutor->execute();
-        $stmtTutor->close();
+            $stmtTutor->execute();
+            $stmtTutor->close();
+        } else {
+            $sqlTutor = "INSERT INTO TUTOR (
+                            ap_pat, ap_mat, nombres, fecha_nacimiento, telefono_tutor,
+                            calle_tutor, num_tutor, colonia_tutor, sexo, curp
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            $stmtTutor = $conexion->prepare($sqlTutor);
+            $stmtTutor->bind_param(
+                "ssssssssss",
+                $tutor_ap_pat, $tutor_ap_mat, $tutor_nombre, $tutor_fecha_nacimiento,
+                $tutor_telefono, $calle_tutor, $num_tutor, $colonia_tutor,
+                $tutor_sexo, $tutor_curp
+            );
+            $stmtTutor->execute();
+            $id_tutor = $conexion->insert_id;
+            $stmtTutor->close();
+        }
+    } else {
+        $id_tutor = null;
+        $_POST["parentesco"] = "No aplica";
     }
 
     //ACTUALIZAR PARENTESCO
-    $parentesco = $_POST["parentesco"] ?? "No aplica";
+    $parentesco = $edadPaciente <= 19
+        ? ($_POST["parentesco"] ?? "No aplica")
+        : "No aplica";
 
     $sqlParentesco= "UPDATE PACIENTE SET parentesco = ? WHERE id_paciente= ?";
     $stmtParentesco = $conexion->prepare($sqlParentesco);
@@ -182,15 +206,15 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
                     ap_pat = ?, ap_mat=?, nombres =?, curp= ?, derechoabiencia= ?,
                     poblacion_indigena_afromexicana= ?, estatus_migratorio = ?,
                     calle= ?, num= ?, colonia= ?, telefono_paciente = ?, personal_salud = ?,
-                    jornalero_agricola = ?, embarazo = ?, fecha_ultima_menstruacion= ?
+                    jornalero_agricola = ?, embarazo = ?, fecha_ultima_menstruacion= ?, id_tutor = ?
                     WHERE id_paciente =  ?";
     $stmtActualizar = $conexion->prepare($sqlActualizar);
 
     $stmtActualizar->bind_param(
-        "ssssssssssssssss",
+        "sssssssssssssisis",
         $ap_pat, $ap_mat, $nombres, $curp, $derechoabiencia, $poblacion, $estatus_migratorio,
         $calle, $num, $colonia, $telefono_paciente, $personal_salud, $jornalero_agricola,
-        $embarazo, $fecha_ultima_menstruacion, $id_paciente);
+        $embarazo, $fecha_ultima_menstruacion, $id_tutor, $id_paciente);
     
     $stmtActualizar->execute();
     $stmtActualizar->close();

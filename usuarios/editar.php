@@ -4,11 +4,16 @@ require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/conexion_unidad.php";
 
 $conexionCentral = $conexion;
-$conexionUnidad = conexionAbrirUnidad();
+$conexionUnidad = null;
+try {
+    $conexionUnidad = conexionAbrirUnidad();
+} catch (mysqli_sql_exception | RuntimeException $error) {
+    error_log("No se pudo consultar la base local al editar usuarios centrales: " . $error->getMessage());
+}
 $fuente = $_GET["fuente"] ?? "";
-if (!in_array($fuente, ["central", "unidad"], true)) {
-    http_response_code(400);
-    exit("La fuente del usuario no es válida.");
+if ($fuente !== "central") {
+    http_response_code(403);
+    exit("Las cuentas de enfermeros se administran únicamente desde su unidad.");
 }
 $conexionUsuario = $fuente === "central" ? $conexionCentral : $conexionUnidad;
 $conexionOtraFuente = $fuente === "central" ? $conexionUnidad : $conexionCentral;
@@ -84,7 +89,7 @@ if (isset($_POST["actualizar"])) {
         $errorFormulario = "Revisa los datos del usuario y su asignación.";
     }
 
-    if ($errorFormulario === "") {
+    if ($errorFormulario === "" && $conexionOtraFuente) {
         $stmtDuplicado = $conexionOtraFuente->prepare(
             "SELECT 1 FROM USUARIO WHERE nombre_usuario = ? LIMIT 1"
         );
@@ -213,7 +218,9 @@ if (!$resultadoUnidades) {
 }
 $unidades = $resultadoUnidades->fetch_all(MYSQLI_ASSOC);
 $resultadoUnidades->free();
-$conexionUnidad->close();
+if ($conexionUnidad) {
+    $conexionUnidad->close();
+}
 
 $escapar = static function ($valor): string {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
@@ -243,6 +250,9 @@ $escapar = static function ($valor): string {
             <p class="gestion-mensaje-error" role="alert">
                 <?php echo $escapar($errorFormulario); ?>
             </p>
+        <?php endif; ?>
+        <?php if (!$conexionUnidad): ?>
+            <p class="configuracion-alerta">La base de unidad no está disponible en este equipo; no se pueden comprobar nombres de usuario de esa base.</p>
         <?php endif; ?>
 
         <form class="gestion-formulario"

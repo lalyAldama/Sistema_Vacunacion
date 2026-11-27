@@ -8,6 +8,8 @@ function element(id) {
     if (!elements.has(id)) {
         elements.set(id, {
             value: "", hidden: false, disabled: false, required: false, checked: false,
+            children: [],
+            set innerHTML(value) { if (value === "") this.children = []; },
             handlers: {},
             addEventListener(event, handler) {
                 (this.handlers[event] ||= []).push(handler);
@@ -15,7 +17,8 @@ function element(id) {
             dispatch(event) {
                 for (const handler of this.handlers[event] || []) handler.call(this);
             },
-            appendChild() {}, replaceChildren(...options) { this.options = options; }
+            appendChild(child) { this.children.push(child); },
+            replaceChildren(...options) { this.options = options; }
         });
     }
     return elements.get(id);
@@ -28,11 +31,17 @@ const context = {
     idBiologicoSr: 5, idBiologicoVaricela: 1, idBiologicoHepatitisA: 2,
     idBiologicoDpt: null, fechaNacimientoPaciente: "2020-05-15",
     rangoDosisCero: { inicio: "", fin: "" }, personalSaludPaciente: false,
-    biologicosConPreguntaReemplazo: [], datosDosis: [], datosLotes: [],
+    biologicosConPreguntaReemplazo: [],
+    datosDosis: [
+        { id_biologico: 1, id_esquema_biologico_dosis: 11, nombre_dosis: "Primera" },
+        { id_biologico: 2, id_esquema_biologico_dosis: 21, nombre_dosis: "Única" }
+    ],
+    datosLotes: [],
     presentacionesPorBiologico: {}, reemplazosPorBiologico: {}, biologicosReemplazo: []
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "vacunacion", "js", "vacunacion.js"), "utf8"), context);
+const scriptVacunacion = process.argv[2] || path.join(__dirname, "..", "vacunacion", "js", "vacunacion.js");
+vm.runInContext(fs.readFileSync(scriptVacunacion, "utf8"), context);
 
 const vacuna = element("vacuna");
 const fecha = element("fecha_aplicacion");
@@ -43,6 +52,8 @@ const hepatitis = element("clasificacion-varicela-hepatitis-a");
 vacuna.value = "1";
 fecha.value = "2022-05-14";
 vacuna.dispatch("change");
+assert.equal(element("dosis").disabled, false);
+assert.deepEqual(element("dosis").children.map(option => String(option.value)), ["", "11"]);
 assert.equal(seccion.hidden, true);
 assert.equal(hepatitis.disabled, true);
 
@@ -63,6 +74,7 @@ assert.equal(casilla.required, false);
 
 vacuna.value = "2";
 vacuna.dispatch("change");
+assert.deepEqual(element("dosis").children.map(option => String(option.value)), ["", "21"]);
 assert.equal(hepatitis.required, false);
 assert.deepEqual(hepatitis.options.map(option => option.value), ["", "rezago", "riesgo"]);
 assert.equal(seccion.hidden, true);

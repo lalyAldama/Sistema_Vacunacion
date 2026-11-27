@@ -8,8 +8,10 @@ if (!isset($_SESSION["id_usuario"])) {
 
 require_once "../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
 $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = $contextoUnidad["id_unidad"];
+inventarioInicialCrearDetalles($conexion);
 $soloConsulta = $contextoUnidad["solo_consulta"];
 require_once __DIR__ . "/../vacunacion/funciones_vph.php";
 asegurarEsquemaVph($conexion);
@@ -327,18 +329,23 @@ $sqlLotes = "SELECT b.id_biologico, b.nombre_biologico, p.id_presentacion, l.id_
                           AND mbd.tipo_movimiento = 'Donación'
                           AND (mbd.id_unidad = ? OR mbd.id_unidad_receptora = ?)
                           AND mbd.fecha_movimiento < ?
-                    ), 0) AS donaciones_netas
+                    ), 0) AS donaciones_netas,
+                    MAX(CASE WHEN ii.confirmado_en IS NOT NULL AND ii.fecha_corte < ?
+                        THEN iil.frascos_completos * p.dosis_por_frasco + iil.dosis_abiertas
+                        ELSE 0 END) AS dosis_iniciales
              FROM LOTE l
              INNER JOIN PRESENTACION p ON p.id_presentacion = l.id_presentacion
              INNER JOIN BIOLOGICO b ON b.id_biologico = p.id_biologico
+             LEFT JOIN INVENTARIO_INICIAL_LOTE iil ON iil.id_lote = l.id_lote AND iil.id_unidad = ?
+             LEFT JOIN INVENTARIO_INICIAL ii ON ii.id_unidad = iil.id_unidad
              LEFT JOIN MOVIMIENTO_BIOLOGICO mb ON mb.id_lote = l.id_lote AND mb.id_unidad = ? AND mb.fecha_movimiento < ?
              GROUP BY b.id_biologico, b.nombre_biologico, p.id_presentacion, l.id_lote, l.numero_lote, l.fecha_caducidad, p.dosis_por_frasco
-             HAVING recibidos <> 0 OR aplicaciones <> 0 OR dosis_desechadas <> 0 OR donaciones_netas <> 0
+             HAVING recibidos <> 0 OR aplicaciones <> 0 OR dosis_desechadas <> 0 OR donaciones_netas <> 0 OR dosis_iniciales <> 0
              ORDER BY b.nombre_biologico, l.fecha_caducidad, l.numero_lote";
 $lotesSaldo = cargarFilas(
     $conexion,
     $sqlLotes,
-    "isisiiiisis",
+    "isisiiiissiis",
     $idUnidad,
     $finMes,
     $idUnidad,
@@ -348,13 +355,15 @@ $lotesSaldo = cargarFilas(
     $idUnidad,
     $idUnidad,
     $finMes,
+    $finMes,
+    $idUnidad,
     $idUnidad,
     $finMes
 );
 $lotesApertura = cargarFilas(
     $conexion,
     $sqlLotes,
-    "isisiiiisis",
+    "isisiiiissiis",
     $idUnidad,
     $inicioMes,
     $idUnidad,
@@ -364,6 +373,8 @@ $lotesApertura = cargarFilas(
     $idUnidad,
     $idUnidad,
     $inicioMes,
+    $inicioMes,
+    $idUnidad,
     $idUnidad,
     $inicioMes
 );
@@ -517,6 +528,31 @@ $jeringas = cargarFilas(
     $finMes
 );
 
+$jeringasIniciales = cargarFilas(
+    $conexion,
+    "SELECT iij.id_jeringa, iij.cantidad, ii.fecha_corte
+     FROM INVENTARIO_INICIAL_JERINGA iij
+     INNER JOIN INVENTARIO_INICIAL ii ON ii.id_unidad = iij.id_unidad
+     WHERE iij.id_unidad = ? AND ii.confirmado_en IS NOT NULL AND ii.fecha_corte < ?",
+    "is",
+    $idUnidad,
+    $finMes
+);
+$inicialJeringaPorId = [];
+foreach ($jeringasIniciales as $inicialJeringa) {
+    $inicialJeringaPorId[(int)$inicialJeringa["id_jeringa"]] = $inicialJeringa;
+}
+foreach ($jeringas as &$jeringa) {
+    $inicial = $inicialJeringaPorId[(int)$jeringa["id_jeringa"]] ?? null;
+    if ($inicial) {
+        $jeringa["existencia_final"] += (int)$inicial["cantidad"];
+        if ($inicial["fecha_corte"] < $inicioMes) {
+            $jeringa["existencia_inicial"] += (int)$inicial["cantidad"];
+        }
+    }
+}
+unset($jeringa);
+
 
 function mapaPorBiologico($filas, $campo = "total", $idCampo = "id_biologico") {
     $mapa = [];
@@ -532,7 +568,7 @@ foreach ($lotesApertura as $lote) {
     $dosisPorFrasco = max(1, (float)$lote["dosis_por_frasco"]);
     $existencia = (float)$lote["recibidos"]
         + (float)$lote["donaciones_netas"]
-        - ((float)$lote["aplicaciones"] + (float)$lote["dosis_desechadas"])
+        + ((float)$lote["dosis_iniciales"] - (float)$lote["aplicaciones"] - (float)$lote["dosis_desechadas"])
             / $dosisPorFrasco;
     $idBiologico = (int)$lote["id_biologico"];
     $aperturaPorBio[$idBiologico] =
@@ -540,7 +576,10 @@ foreach ($lotesApertura as $lote) {
 }
 foreach ($lotesEntradasMes as $lote) $detallePorBio[(int)$lote["id_presentacion"]][(int)$lote["id_lote"]]["entrada"] = $lote;
 foreach ($lotesSaldo as $lote) {
-    if (isset($lotesConMovimientoMes[(int)$lote["id_lote"]])) {
+    $dosisPorFrasco = max(1, (float)$lote["dosis_por_frasco"]);
+    $saldoEnDosis = ((float)$lote["recibidos"] + (float)$lote["donaciones_netas"]) * $dosisPorFrasco
+        + (float)$lote["dosis_iniciales"] - (float)$lote["aplicaciones"] - (float)$lote["dosis_desechadas"];
+    if ($saldoEnDosis != 0 || isset($lotesConMovimientoMes[(int)$lote["id_lote"]])) {
         $detallePorBio[(int)$lote["id_presentacion"]][(int)$lote["id_lote"]]["saldo"] = $lote;
     }
 }
@@ -880,10 +919,10 @@ function fmt($valor) { return number_format((float)$valor, 2, ".", ""); }
                             );
                             $existenciaCorteGrupo += (float)$saldoFamilia["recibidos"]
                                 + (float)$saldoFamilia["donaciones_netas"]
-                                - (
+                                + ((float)$saldoFamilia["dosis_iniciales"] - (
                                     (float)$saldoFamilia["aplicaciones"]
                                     + (float)$saldoFamilia["dosis_desechadas"]
-                                ) / $dosisPorFrascoFamilia;
+                                )) / $dosisPorFrascoFamilia;
                         }
                     }
                 }
@@ -903,7 +942,7 @@ function fmt($valor) { return number_format((float)$valor, 2, ".", ""); }
                         $stockLote = $loteSaldo
                             ? (float)$loteSaldo["recibidos"]
                                 + (float)$loteSaldo["donaciones_netas"]
-                                - ((float)$loteSaldo["aplicaciones"] + (float)$loteSaldo["dosis_desechadas"]) / $dpf
+                                + ((float)$loteSaldo["dosis_iniciales"] - (float)$loteSaldo["aplicaciones"] - (float)$loteSaldo["dosis_desechadas"]) / $dpf
                             : 0;
                         $sumarBio = function($mapa) use ($idsFila) { $total = 0; foreach ($idsFila as $id) $total += (float)($mapa[$id] ?? 0); return $total; };
                         $sumarPresentacion = function($mapa) use ($definicion) { $total = 0; foreach ($definicion["presentaciones"] as $id) $total += (float)($mapa[$id] ?? 0); return $total; };

@@ -1,10 +1,7 @@
 <?php
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
-require_once __DIR__ . "/../config/conexion_unidad.php";
-
 $conexionCentral = $conexion;
-$conexionUnidad = conexionAbrirUnidad();
 $sqlCoordinadores = "SELECT
             u.id_usuario,
             u.nombre_usuario,
@@ -24,30 +21,8 @@ if (!$resultadoCentral) {
     die("No se pudieron consultar las cuentas de coordinación: " . $conexionCentral->error);
 }
 
-$sqlPersonal = "SELECT
-            u.id_usuario,
-            u.nombre_usuario,
-            u.ap_pat,
-            u.ap_mat,
-            u.nombre,
-            r.nombre_rol,
-            un.nombre_unidad,
-            'unidad' AS fuente
-        FROM USUARIO u
-        INNER JOIN ROL r ON u.id_rol = r.id_rol
-        INNER JOIN UNIDAD un ON u.id_unidad = un.id_unidad
-        WHERE r.nombre_rol = 'Personal de unidad'";
-$resultadoUnidad = $conexionUnidad->query($sqlPersonal);
-if (!$resultadoUnidad) {
-    die("No se pudieron consultar las cuentas de las unidades: " . $conexionUnidad->error);
-}
-$usuarios = array_merge(
-    $resultadoCentral->fetch_all(MYSQLI_ASSOC),
-    $resultadoUnidad->fetch_all(MYSQLI_ASSOC)
-);
+$usuarios = $resultadoCentral->fetch_all(MYSQLI_ASSOC);
 $resultadoCentral->free();
-$resultadoUnidad->free();
-$conexionUnidad->close();
 ?>
 
 <!DOCTYPE html>
@@ -66,7 +41,7 @@ $conexionUnidad->close();
         <div class="gestion-encabezado-texto">
             <span class="gestion-etiqueta">ADMINISTRACIÓN</span>
             <h1>Gestión de usuarios</h1>
-            <p>Administra las cuentas, roles y unidades del sistema.</p>
+            <p>Administra las cuentas de administrador y supervisor de sede.</p>
         </div>
     </header>
 

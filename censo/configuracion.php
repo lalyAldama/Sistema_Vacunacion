@@ -40,7 +40,8 @@ function censoDeterminarId(
     int $poblacionIndigena,
     int $migrante,
     int $personalSalud,
-    int $jornaleroAgricola
+    int $jornaleroAgricola,
+    bool $recargar = false
 ): int {
     $edad = censoEdadEnAnios($fechaNacimiento);
     $valoresPaciente = [
@@ -54,7 +55,7 @@ function censoDeterminarId(
 
     static $configuracionesPorConexion = [];
     $claveConexion = spl_object_id($conexion);
-    if (!isset($configuracionesPorConexion[$claveConexion])) {
+    if ($recargar || !isset($configuracionesPorConexion[$claveConexion])) {
         $sql = "SELECT cc.id_censo, cc.edad_minima, cc.edad_maxima,
                        cc.sexo, cc.embarazo, cc.poblacion_indigena_afromexicana,
                        cc.migrante, cc.personal_salud, cc.jornalero_agricola
@@ -191,13 +192,13 @@ function censoTipoFormato(mysqli $conexion, int $idCenso): string
 
     if ($configuracion) {
         return $configuracion["edad_maxima"] !== null
-            && (int)$configuracion["edad_maxima"] <= 9
-            ? "0-9"
+            && (int)$configuracion["edad_maxima"] <= 19
+            ? "0-19"
             : "adultos";
     }
 
     if ($idCenso === 1) {
-        return "0-9";
+        return "0-19";
     }
     return "adultos";
 }

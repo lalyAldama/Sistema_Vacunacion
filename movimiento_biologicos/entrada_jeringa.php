@@ -12,6 +12,9 @@ require_once __DIR__ . "/../exportar_importar/correcciones_funciones.php";
 $contextoUnidad = unidadObtenerContexto($conexion);
 unidadExigirPermisoEscritura();
 $idUnidad = $contextoUnidad["id_unidad"];
+require_once __DIR__ . "/../Inventario_inicial/funciones.php";
+inventarioInicialCrearDetalles($conexion);
+inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_movimiento"] ?? null);
 correccionesAsegurarRegistroCentral($conexion);
 
 $resultadoJeringas = $conexion->query("SELECT id_jeringa, tipo FROM JERINGA ORDER BY tipo");

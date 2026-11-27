@@ -1,12 +1,11 @@
 <?php
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
-require_once __DIR__ . "/../config/conexion_unidad.php";
 
 $fuente = $_GET["fuente"] ?? "";
-if (!in_array($fuente, ["central", "unidad"], true)) {
-    http_response_code(400);
-    exit("La fuente del usuario no es válida.");
+if ($fuente !== "central") {
+    http_response_code(403);
+    exit("Las cuentas de enfermeros se administran únicamente desde su unidad.");
 }
 $idUsuario = filter_var($_GET["id"] ?? null, FILTER_VALIDATE_INT);
 if ($idUsuario === false || $idUsuario < 1) {
@@ -15,11 +14,8 @@ if ($idUsuario === false || $idUsuario < 1) {
 }
 
 $conexionCentral = $conexion;
-$conexionUnidad = conexionAbrirUnidad();
-$conexionUsuario = $fuente === "central" ? $conexionCentral : $conexionUnidad;
-$rolesPermitidos = $fuente === "central"
-    ? ["Administrador", "Supervisor"]
-    : ["Personal de unidad"];
+$conexionUsuario = $conexionCentral;
+$rolesPermitidos = ["Administrador", "Supervisor"];
 $stmtEliminar = $conexionUsuario->prepare(
     "DELETE u FROM USUARIO u
      INNER JOIN ROL r ON r.id_rol = u.id_rol
@@ -34,7 +30,6 @@ if (!$stmtEliminar->execute()) {
 }
 $eliminado = $stmtEliminar->affected_rows === 1;
 $stmtEliminar->close();
-$conexionUnidad->close();
 if (!$eliminado) {
     http_response_code(404);
     exit("El usuario no se encontró en la base indicada.");

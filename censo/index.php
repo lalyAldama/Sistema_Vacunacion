@@ -453,6 +453,10 @@ if (count($pacientes) > 0 && !$modoResultadosBusqueda) {
             av.id_aplicacion_vacuna,
             av.id_paciente,
             av.id_esquema_biologico_dosis,
+            eb.id_biologico,
+            ebd.id_dosis,
+            b.nombre_biologico,
+            d.nombre_dosis,
             av.id_lote,
             av.fecha_aplicacion,
             av.dosis_cero,
@@ -460,6 +464,12 @@ if (count($pacientes) > 0 && !$modoResultadosBusqueda) {
             l.numero_lote,
             l.fecha_caducidad
         FROM APLICACION_VACUNA av
+        INNER JOIN ESQUEMA_BIOLOGICO_DOSIS ebd
+            ON ebd.id_esquema_biologico_dosis = av.id_esquema_biologico_dosis
+        INNER JOIN ESQUEMA_BIOLOGICO eb
+            ON eb.id_esquema_biologico = ebd.id_esquema_biologico
+        INNER JOIN BIOLOGICO b ON b.id_biologico = eb.id_biologico
+        INNER JOIN DOSIS d ON d.id_dosis = ebd.id_dosis
         INNER JOIN LOTE l
             ON l.id_lote = av.id_lote
         WHERE av.id_unidad = $idUnidad
@@ -468,15 +478,33 @@ if (count($pacientes) > 0 && !$modoResultadosBusqueda) {
     ";
 
     $res = $conexion->query($sql);
+    if (!$res) {
+        http_response_code(500);
+        exit("No se pudieron consultar las aplicaciones del censo: " . $conexion->error);
+    }
 
     if ($res) {
         while ($aplicacion = $res->fetch_assoc()) {
 
             $idPaciente = $aplicacion["id_paciente"];
-            $idEbd = (int)$aplicacion["id_esquema_biologico_dosis"];
+            $idBiologico = (int)$aplicacion["id_biologico"];
+            $idDosis = (int)$aplicacion["id_dosis"];
 
             /* La última aplicación de esa dosis es la que se muestra en la celda. */
-            $aplicaciones[$idPaciente][$idEbd] = $aplicacion;
+            $aplicaciones[$idPaciente][$idBiologico][$idDosis] = $aplicacion;
+            $incluida = false;
+            foreach ($vacunasEsquema[$idBiologico]["dosis"] ?? [] as $dosisActual) {
+                if ((int)$dosisActual["id_dosis"] === $idDosis) {
+                    $incluida = true;
+                    break;
+                }
+            }
+            if (!$incluida) {
+                $observacionesPaciente[$idPaciente][] = "Aplicación de esquema anterior: "
+                    . $aplicacion["nombre_biologico"] . " - " . $aplicacion["nombre_dosis"]
+                    . " (" . fechaCompleta($aplicacion["fecha_aplicacion"])
+                    . ", lote " . $aplicacion["numero_lote"] . ")";
+            }
 
             if (!empty(trim((string)$aplicacion["observaciones"]))) {
                 $observacionesPaciente[$idPaciente][] = trim($aplicacion["observaciones"]);
@@ -948,12 +976,12 @@ foreach ($vacunasEsquema as $bio) {
                     $fechaFum = fechaDMY($paciente["fecha_ultima_menstruacion"]);
 
                     $tutor = null;
-                    if ($tipo === "0-9" && !empty($paciente["id_tutor"])) {
+                    if (($tipo === "0-19" || $tipo === "10-19") && !empty($paciente["id_tutor"])) {
                         $tutor = $tutores[(int)$paciente["id_tutor"]] ?? null;
                     }
 
                   
-                    $filasBloque = $tipo === "0-9" ? 7 : 4;
+                    $filasBloque = ($tipo === "0-19" || $tipo === "10-19") ? 7 : 4;
                 ?>
 
                     <tbody>
@@ -1013,7 +1041,7 @@ foreach ($vacunasEsquema as $bio) {
 
                         <td rowspan="<?php echo $filasBloque; ?>">
                             <?php
-                            if ($tipo === "0-9") {
+                            if ($tipo === "0-19" || $tipo === "10-19") {
                                 echo $tutor ? e($tutor["telefono_tutor"]) : "";
                             } else {
                                 echo e($paciente["telefono_paciente"]);
@@ -1030,8 +1058,7 @@ foreach ($vacunasEsquema as $bio) {
                         <?php foreach ($vacunasEsquema as $bio): ?>
                             <?php foreach ($bio["dosis"] as $dosis): ?>
                                 <?php
-                                $idEbd = (int)$dosis["id_esquema_biologico_dosis"];
-                                $aplicacion = $aplicaciones[$idPaciente][$idEbd] ?? null;
+                                $aplicacion = $aplicaciones[$idPaciente][(int)$bio["id_biologico"]][(int)$dosis["id_dosis"]] ?? null;
                                 $claseHoy = ($aplicacion && esHoy($aplicacion["fecha_aplicacion"])) ? "aplicacion-hoy" : "";
                                 ?>
 
@@ -1088,7 +1115,7 @@ foreach ($vacunasEsquema as $bio) {
                         <td class="celda-nombre"></td>
                     </tr>
 
-                    <?php if ($tipo === "0-9"): ?>
+                    <?php if ($tipo === "0-19" || $tipo === "10-19"): ?>
 
                         <!-- =====================================
                              ACOMPAÑANTE

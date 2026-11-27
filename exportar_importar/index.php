@@ -6,7 +6,7 @@ if (!isset($_SESSION["id_usuario"])) {
     exit();
 }
 
-if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Supervisor"], true)) {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad", "Supervisor"], true)) {
     http_response_code(403);
     exit("Esta función está disponible para personal de unidad y supervisores.");
 }
@@ -65,8 +65,8 @@ $tokenExportacion = hash_hmac(
     </p>
     <p>
         Se generará un paquete cifrado con pacientes, vacunas aplicadas, existencias,
-        movimientos y datos operativos de la unidad. La sede seleccionará la unidad
-        receptora al importar el archivo.
+        movimientos y datos operativos de la unidad. La sede identificará la unidad
+        receptora por su nombre al importar el archivo.
     </p>
     <div class="aviso">
         El archivo contiene datos de salud. Define una contraseña de al menos 14 caracteres
