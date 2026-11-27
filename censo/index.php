@@ -1083,8 +1083,10 @@ foreach ($vacunasEsquema as $bio) {
                         <td rowspan="<?php echo $filasBloque; ?>" class="columna-acciones">
                             <?php if (!$soloConsultaCenso): ?>
                                 <a href="editar.php?id=<?php echo urlencode($idPaciente); ?>" class="btn-editar">EDITAR</a>
+                                <a href="../vacunacion/expediente.php?id=<?php echo urlencode($idPaciente); ?>" class="btn-editar" style="background: #17a2b8; margin-top: 0.5rem;">EXPEDIENTE</a>
                             <?php else: ?>
                                 <span>CONSULTA</span>
+                                <a href="../vacunacion/expediente.php?id=<?php echo urlencode($idPaciente); ?>" class="btn-editar" style="background: #17a2b8; margin-top: 0.5rem;">EXPEDIENTE</a>
                             <?php endif; ?>
                         </td>
                     </tr>
