@@ -357,11 +357,13 @@ while ($fila = $resultadoCensos->fetch_assoc()) {
 }
 $resultadoCensos->free();
 
+/** Escapa valores que se imprimen en la interfaz de administración de censos. */
 function administrarEsc($valor): string
 {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
+/** Renderiza el selector de un criterio poblacional opcional. */
 function administrarOpcionGrupo(string $nombre, string $etiqueta, string $seleccionado = ""): void
 {
     ?>
@@ -376,6 +378,7 @@ function administrarOpcionGrupo(string $nombre, string $etiqueta, string $selecc
     <?php
 }
 
+/** Resume en texto las reglas de edad y grupos configuradas para un censo. */
 function administrarReglasCenso(array $censo): string
 {
     if ($censo["edad_minima"] === null) {

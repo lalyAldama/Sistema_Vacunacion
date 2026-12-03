@@ -1,5 +1,6 @@
 <?php
 
+/** Relaciona las claves internas del paloteo con los códigos de renglón del informe mensual oficial. */
 function codigosPaloteoInformeMensual(): array
 {
     $mapa = [

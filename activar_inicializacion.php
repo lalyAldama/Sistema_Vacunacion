@@ -1,4 +1,5 @@
 <?php
+// Genera una autorización temporal para habilitar la inicialización desde localhost.
 if (PHP_SAPI !== "cli") {
     http_response_code(403);
     exit("Esta herramienta solo se puede ejecutar desde la computadora del servidor.");

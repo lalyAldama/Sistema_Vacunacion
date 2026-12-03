@@ -1,4 +1,5 @@
 <?php
+// Prepara y descarga un paquete cifrado con los datos de la unidad y sus mapas de sincronización.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -344,7 +345,11 @@ $sobre = json_encode([
     "datos" => base64_encode($datosCifrados)
 ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-$nombreArchivo = "unidad_" . (int)$unidadOrigen["id_unidad"]
+$nombreSeguroUnidad = trim(preg_replace(
+    '/[^A-Za-z0-9]+/', "_",
+    (string)iconv("UTF-8", "ASCII//TRANSLIT", (string)$unidadOrigen["nombre_unidad"])
+), "_");
+$nombreArchivo = ($nombreSeguroUnidad !== "" ? $nombreSeguroUnidad : "unidad_" . (int)$unidadOrigen["id_unidad"])
     . "_exportacion_" . gmdate("Ymd_His") . ".vax";
 header("Content-Type: application/vnd.sistema-vacunacion.exportacion+json");
 header("Content-Disposition: attachment; filename=\"" . $nombreArchivo . "\"");

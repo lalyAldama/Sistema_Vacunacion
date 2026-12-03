@@ -1,5 +1,6 @@
 <?php
 
+/** Determina qué base de datos puede respaldar el rol autenticado. */
 function respaldoBaseParaRol(string $rol): string
 {
     if ($rol === "Administrador") {
@@ -11,6 +12,7 @@ function respaldoBaseParaRol(string $rol): string
     throw new InvalidArgumentException("Esta función está disponible únicamente para administradores.");
 }
 
+/** Localiza el cliente de respaldo compatible con la versión de MySQL o MariaDB instalada. */
 function respaldoBuscarEjecutable(string $nombre, string $raizXampp, string $versionServidor): string
 {
     if (stripos($versionServidor, "mariadb") !== false) {
@@ -33,6 +35,7 @@ function respaldoBuscarEjecutable(string $nombre, string $raizXampp, string $ver
     return $ruta;
 }
 
+/** Genera un respaldo consistente en un archivo temporal y devuelve su recurso y tamaño. */
 function respaldoGenerar(mysqli $conexion, array $datosConexion, string $ejecutable): array
 {
     if (!function_exists("proc_open")) {

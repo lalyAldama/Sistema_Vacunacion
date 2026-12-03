@@ -1,4 +1,5 @@
 <?php
+// Abre la conexión central con las credenciales guardadas por el instalador.
 require_once __DIR__ . "/conexion_instalacion.php";
 
 $datos = conexionDatosInstalacion();

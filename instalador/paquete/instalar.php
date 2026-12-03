@@ -1,4 +1,5 @@
 <?php
+// Restringe el instalador al equipo local y prepara las bases y credenciales iniciales.
 if (!in_array($_SERVER["REMOTE_ADDR"] ?? "", ["127.0.0.1", "::1"], true)
     || !preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i', $_SERVER["HTTP_HOST"] ?? "")) {
     http_response_code(403);

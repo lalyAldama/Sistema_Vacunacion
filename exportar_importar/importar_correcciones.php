@@ -1,4 +1,5 @@
 <?php
+// Aplica en la unidad las correcciones de coordinación y registra los cambios ya procesados.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -90,6 +91,7 @@ foreach ($sqlTablasPaloteo as $sqlTabla) {
     }
 }
 
+/** Valida y aplica en la unidad un cambio incluido en el paquete cifrado de correcciones. */
 function correccionesAplicarCambio(mysqli $conexion, array $cambio, int $idUnidad): string
 {
     $tabla = $cambio["tabla"] ?? "";
@@ -344,6 +346,7 @@ function correccionesAplicarCambio(mysqli $conexion, array $cambio, int $idUnida
     throw new RuntimeException("El paquete contiene una tabla de correcciones no permitida.");
 }
 
+/** Conserva la correspondencia entre IDs centrales y locales para futuras correcciones. */
 function correccionesGuardarMapaEntidad(
     mysqli $conexion,
     string $tabla,

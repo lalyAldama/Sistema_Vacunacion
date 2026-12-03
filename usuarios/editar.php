@@ -3,6 +3,7 @@ require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/conexion_unidad.php";
 
+// Este formulario administra cuentas de coordinación; las cuentas de personal se gestionan desde su unidad.
 $conexionCentral = $conexion;
 $conexionUnidad = null;
 try {

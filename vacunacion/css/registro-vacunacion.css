@@ -1,3 +1,4 @@
+/* Diseño de la búsqueda de pacientes y consulta de aplicaciones registradas. */
 .registro-vacunacion {
     width: min(100%, 1120px);
     margin: 0 auto;
@@ -270,7 +271,8 @@
 
 .tabla-registro-contenedor {
     width: 100%;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
     border: 1px solid var(--borde);
     border-radius: 8px;
 }

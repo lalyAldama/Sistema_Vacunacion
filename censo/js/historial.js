@@ -1,4 +1,5 @@
 (function () {
+    // Guarda una copia estática del censo y, cuando se solicita, captura reportes relacionados.
     var body = document.body;
     var tipo = body.getAttribute("data-historial-tipo");
     if (!tipo) return;
@@ -10,6 +11,7 @@
     var pruebaFormulario = body.getAttribute("data-historial-form-prueba");
 
     function convertirImagenes(clon) {
+        // Inserta las imágenes dentro de la copia para que no dependan de rutas externas al guardarla.
         var imagenes = Array.from(clon.querySelectorAll("img[src]"));
         return Promise.all(imagenes.map(function (imagen, indice) {
             var original = document.querySelectorAll("img[src]")[indice];
@@ -38,6 +40,7 @@
     }
 
     function convertirEstilos(clon) {
+        // Incorpora las hojas del mismo sitio para conservar el formato en el archivo histórico.
         var enlaces = Array.from(clon.querySelectorAll('link[rel~="stylesheet"]'));
         return Promise.all(enlaces.map(function (enlace, indice) {
             var original = document.querySelectorAll('link[rel~="stylesheet"]')[indice];
@@ -59,6 +62,7 @@
     }
 
     function guardarCopia() {
+        // Elimina controles y scripts antes de enviar el HTML como evidencia estática.
         var clon = document.documentElement.cloneNode(true);
         clon.querySelectorAll(".consulta-historica").forEach(function (seccion) {
             seccion.remove();
@@ -135,6 +139,7 @@
     }
 
     function capturarUrl(url) {
+        // Espera la confirmación del censo cargado en un iframe antes de continuar.
         return new Promise(function (resolve, reject) {
             var marco = document.createElement("iframe");
             marco.hidden = true;

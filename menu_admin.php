@@ -1,4 +1,5 @@
 <?php
+// Fragmento con accesos de administración; la autorización se verifica antes de mostrarlo.
 require_once __DIR__ . "/config/seguridad_administrador.php";
 ?>
 <section class="menu-admin-panel" aria-label="Acciones de administrador">
@@ -66,6 +67,24 @@ require_once __DIR__ . "/config/seguridad_administrador.php";
             </svg>
         </span>
         <span><strong>Respaldar base de datos</strong><small>Descargar respaldo de la sede</small></span>
+        <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
+    </a>
+    <a class="menu-admin-enlace menu-admin-usuarios" href="exportar_importar/index.php">
+        <span class="menu-admin-enlace-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 21V9m-4 4 4-4 4 4M4 7V4h16v3"></path>
+            </svg>
+        </span>
+        <span><strong>Importar información</strong><small>Importar datos de las unidades</small></span>
+        <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
+    </a>
+    <a class="menu-admin-enlace menu-admin-usuarios" href="exportar_importar/exportar_correcciones.php">
+        <span class="menu-admin-enlace-icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path>
+            </svg>
+        </span>
+        <span><strong>Exportar correcciones</strong><small>Generar correcciones para las unidades</small></span>
         <span class="menu-admin-enlace-flecha" aria-hidden="true">›</span>
     </a>
 </section>

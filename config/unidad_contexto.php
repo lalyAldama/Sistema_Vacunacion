@@ -1,6 +1,13 @@
 <?php
 require_once __DIR__ . "/seguridad.php";
 
+/**
+ * Resuelve la unidad de trabajo según el rol y la selección guardada en la sesión.
+ *
+ * Los roles de unidad usan la asignación de su cuenta; coordinación debe seleccionar una unidad.
+ *
+ * @return array{id_unidad: int, nombre_unidad: string, solo_consulta: bool}
+ */
 function unidadObtenerContexto(mysqli $conexion): array
 {
     $rol = $_SESSION["nombre_rol"] ?? "";
@@ -84,17 +91,20 @@ function unidadObtenerContexto(mysqli $conexion): array
 
 function unidadExigirPermisoEscritura(): void
 {
+    // La cuenta Administrador puede consultar una unidad, pero no modificar sus datos.
     if (($_SESSION["nombre_rol"] ?? "") === "Administrador") {
         http_response_code(403);
         exit("El administrador solo puede consultar la información de la unidad.");
     }
 }
 
+/** Indica si el rol de la sesión pertenece al personal que opera una unidad. */
 function unidadEsPersonalDeUnidad(): bool
 {
     return in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true);
 }
 
+/** Detiene la solicitud cuando el rol actual no puede ejecutar acciones de personal de unidad. */
 function unidadExigirPersonalDeUnidad(): void
 {
     if (!unidadEsPersonalDeUnidad()) {
@@ -103,6 +113,12 @@ function unidadExigirPersonalDeUnidad(): void
     }
 }
 
+/**
+ * Comprueba que exista la estructura de relación entre pacientes de censo y unidad.
+ *
+ * Las instalaciones antiguas pueden no tener aún la columna; en ese caso se incorpora
+ * con la unidad inicial como valor para los registros existentes.
+ */
 function unidadAsegurarUnidadEnPacienteCenso(mysqli $conexion): void
 {
     $resultado = $conexion->query(

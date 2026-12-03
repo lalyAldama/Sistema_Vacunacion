@@ -12,6 +12,7 @@ $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = $contextoUnidad["id_unidad"];
 require_once __DIR__ . "/historial.php";
 
+// Endpoint JSON para guardar una copia del censo; el token vincula la solicitud con su tipo y censo.
 header("Content-Type: application/json; charset=utf-8");
 
 $tipo = isset($_POST["tipo"]) && is_string($_POST["tipo"]) ? $_POST["tipo"] : "";

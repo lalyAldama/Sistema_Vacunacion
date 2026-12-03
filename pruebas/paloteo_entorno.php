@@ -1,5 +1,6 @@
 <?php
 
+// Proporciona un adaptador MySQL simulado para ejecutar pruebas de paloteo sin una base real.
 if (PHP_SAPI !== "cli" || class_exists("mysqli", false) || !function_exists("mb_strtolower")) {
     fwrite(STDERR, "Ejecuta esta prueba con PHP CLI sin mysqli y con mbstring habilitado.\n");
     exit(2);
@@ -68,8 +69,18 @@ class SentenciaSimuladaPaloteo
             $filas = $casoPaloteo["anonimas"] ?? [];
         } elseif (strpos($this->sql, "FROM APLICACION_VACUNA av_historial") !== false) {
             $filas = $casoPaloteo["historialNeumococo"] ?? [];
+            if (strpos($this->sql, "av_historial.id_lote IS NOT NULL") !== false) {
+                $filas = array_values(array_filter($filas, static function ($fila) {
+                    return !array_key_exists("id_lote", $fila) || $fila["id_lote"] !== null;
+                }));
+            }
         } elseif (strpos($this->sql, "FROM APLICACION_VACUNA av") !== false) {
             $filas = $casoPaloteo["aplicaciones"] ?? [];
+            if (strpos($this->sql, "av.id_lote IS NOT NULL") !== false) {
+                $filas = array_values(array_filter($filas, static function ($fila) {
+                    return !array_key_exists("id_lote", $fila) || $fila["id_lote"] !== null;
+                }));
+            }
         } else {
             throw new RuntimeException("Consulta preparada inesperada en el simulador: " . $this->sql);
         }

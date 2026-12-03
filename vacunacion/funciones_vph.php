@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . "/../paloteo/ajustes_lotes.php";
+
+/** Crea las columnas y la tabla necesarias para registrar las clasificaciones confidenciales de VPH. */
 function asegurarEsquemaVph($conexion)
 {
     $stmtColumna = $conexion->prepare(
@@ -63,6 +66,7 @@ function asegurarEsquemaVph($conexion)
     }
 }
 
+/** Devuelve las categorías disponibles para clasificar aplicaciones de VPH. */
 function categoriasVph()
 {
     return [
@@ -74,6 +78,7 @@ function categoriasVph()
     ];
 }
 
+/** Agrega a la tabla de aplicaciones el campo de clasificación usado para Hepatitis B, si hace falta. */
 function asegurarClasificacionHepatitisB($conexion)
 {
     $stmt = $conexion->prepare(
@@ -114,6 +119,7 @@ function asegurarClasificacionHepatitisB($conexion)
     }
 }
 
+/** Agrega el campo que permite distinguir las clasificaciones de SR. */
 function asegurarClasificacionSr($conexion)
 {
     $stmt = $conexion->prepare(
@@ -154,6 +160,7 @@ function asegurarClasificacionSr($conexion)
     }
 }
 
+/** Agrega el campo de clasificación compartido por Varicela y Hepatitis A. */
 function asegurarClasificacionVaricelaHepatitisA($conexion)
 {
     $stmt = $conexion->prepare(
@@ -194,6 +201,7 @@ function asegurarClasificacionVaricelaHepatitisA($conexion)
     }
 }
 
+/** Agrega el indicador de antecedente de DPT cuando la instalación aún no tiene esa columna. */
 function asegurarClasificacionDpt($conexion)
 {
     $stmt = $conexion->prepare(
@@ -235,6 +243,7 @@ function asegurarClasificacionDpt($conexion)
     }
 }
 
+/** Relaciona una clasificación y nombre de dosis de Hepatitis B con la clave del renglón de paloteo. */
 function obtenerRenglonHepatitisB($clasificacion, $nombreDosis)
 {
     $dosis = mb_strtolower(trim((string)$nombreDosis), "UTF-8");
@@ -256,6 +265,11 @@ function obtenerRenglonHepatitisB($clasificacion, $nombreDosis)
     return isset($prefijos[$clasificacion]) ? $prefijos[$clasificacion] . $sufijo : null;
 }
 
+/**
+ * Calcula la existencia del lote en frascos, considerando inventario, movimientos y aplicaciones.
+ *
+ * Al resultado también se le descuentan los ajustes manuales reflejados por el paloteo.
+ */
 function obtenerExistenciaVph($conexion, $idLote, $idUnidad)
 {
     $sql = "SELECT p.dosis_por_frasco,
@@ -319,9 +333,26 @@ function obtenerExistenciaVph($conexion, $idLote, $idUnidad)
     }
     $existencia = $stmt->get_result()->fetch_assoc();
     $stmt->close();
+    return paloteoDescontarAjustesExistencia($conexion, $existencia, $idLote, $idUnidad);
+}
+
+// Resta de la existencia las dosis ajustadas manualmente en el paloteo (negativas la aumentan).
+/** Ajusta la existencia del lote por las dosis manuales ya registradas para esa unidad. */
+function paloteoDescontarAjustesExistencia($conexion, $existencia, $idLote, $idUnidad)
+{
+    static $cache = [];
+    if ($existencia) {
+        if (!isset($cache[$idUnidad])) {
+            $cache[$idUnidad] = paloteoAjustesDosisPorLote($conexion, (int)$idUnidad);
+        }
+        $dosisAjustadas = $cache[$idUnidad][(int)$idLote]["dosis"] ?? 0;
+        $existencia["disponible"] = (float)$existencia["disponible"]
+            - $dosisAjustadas / max(1, (int)$existencia["dosis_por_frasco"]);
+    }
     return $existencia;
 }
 
+/** Determina el renglón de paloteo de VPH según clasificación, dosis y, cuando aplica, edad. */
 function obtenerRenglonVph($clasificacion, $nombreDosis, $edadMeses = null)
 {
     $dosis = mb_strtolower(trim((string)$nombreDosis), "UTF-8");

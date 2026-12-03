@@ -1,4 +1,5 @@
 <?php
+// Prueba la resolución de unidades y el mapa de IDs usando un adaptador de base simulado.
 if (PHP_SAPI !== "cli") {
     exit(2);
 }
@@ -65,6 +66,9 @@ class mysqli_stmt
                     && $mapa["id_unidad_origen"] === $this->valores[1]
                     && $mapa["id_unidad_destino"] !== $this->valores[2];
             }));
+        } elseif (strpos($this->sql, "SELECT id_registro_destino FROM IMPORTACION_REGISTRO") === 0) {
+            $filas = $this->valores[3] === "LOTE" && $this->valores[4] === "12"
+                ? [["id_registro_destino" => "45"]] : [];
         } else {
             throw new RuntimeException("Sentencia inesperada: " . $this->sql);
         }
@@ -134,6 +138,17 @@ $esperarError(static function () use ($conexion, $paquete, $a) {
     importacionMapaUnidad($conexion, $paquete, $a, 4);
 }, "varias unidades centrales");
 $verificar(importacionMapaUnidad($conexion, $paquete, $a, 6) === 7, "Asignar unidad de origen al destino resuelto");
+$verificar(importacionObtenerLoteAplicacion($conexion, $a, ["id_lote" => null]) === null, "Conservar antecedente sin lote");
+$verificar(importacionObtenerLoteAplicacion($conexion, $a, ["id_lote" => "12"]) === "45", "Remapear lote de aplicación normal");
+$esperarError(static function () use ($conexion, $a) {
+    importacionObtenerLoteAplicacion($conexion, $a, []);
+}, "sin información de lote");
+$esperarError(static function () use ($conexion, $a) {
+    importacionObtenerLoteAplicacion($conexion, $a, ["id_lote" => ""]);
+}, "relación obligatoria vacía");
+$esperarError(static function () use ($conexion, $a) {
+    importacionObtenerLoteAplicacion($conexion, $a, ["id_lote" => "99"]);
+}, "No se encontró el registro relacionado LOTE");
 
 echo "Pruebas de importación de unidades: $pruebas; fallos: $fallos.\n";
 exit($fallos ? 1 : 0);

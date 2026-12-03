@@ -1,4 +1,5 @@
 <?php
+// Permite a coordinación seleccionar una unidad y solicitar el paquete de correcciones correspondiente.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -6,9 +7,9 @@ if (!isset($_SESSION["id_usuario"])) {
     exit();
 }
 
-if (($_SESSION["nombre_rol"] ?? "") !== "Supervisor") {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Supervisor", "Administrador"], true)) {
     http_response_code(403);
-    exit("Esta función está disponible solo para supervisores.");
+    exit("Esta función está disponible solo para supervisores y administradores.");
 }
 
 require_once __DIR__ . "/../config/conexion.php";

@@ -1,4 +1,5 @@
 <?php
+// Consulta aplicaciones y productividad por unidad, con filtros de periodo y exportación a Excel.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -8,8 +9,6 @@ if (!isset($_SESSION["id_usuario"])) {
 
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
-
-unidadExigirPersonalDeUnidad();
 
 $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = (int)$contextoUnidad["id_unidad"];
@@ -75,7 +74,7 @@ if ($vistaProductividad) {
                 FROM (
                     SELECT av.id_usuario
                     FROM APLICACION_VACUNA av
-                    WHERE av.id_unidad = ? AND av.id_usuario = ?
+                    WHERE av.id_unidad = ? AND av.id_usuario = ? AND av.id_lote IS NOT NULL
                         " . ($fechaDesdeMes !== null ? "AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?" : "") . "
                     UNION ALL
                     SELECT va.id_usuario
@@ -116,7 +115,7 @@ if ($vistaProductividad) {
         FROM (
             SELECT av.id_usuario
             FROM APLICACION_VACUNA av
-            WHERE av.id_unidad = ?
+            WHERE av.id_unidad = ? AND av.id_lote IS NOT NULL
                 " . ($fechaDesdeMes !== null ? "AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?" : "") . "
             UNION ALL
             SELECT va.id_usuario
@@ -192,7 +191,7 @@ $sql = "
         ON d.id_dosis = ebd.id_dosis
     LEFT JOIN USUARIO u
         ON u.id_usuario = av.id_usuario
-    WHERE av.id_unidad = ?
+    WHERE av.id_unidad = ? AND av.id_lote IS NOT NULL
         " . ($fechaDesdeMes !== null ? "AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?" : "") . "
 
     UNION ALL

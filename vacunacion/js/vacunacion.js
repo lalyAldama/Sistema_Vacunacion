@@ -1,4 +1,6 @@
+// Sincroniza los campos del formulario con el biológico, la dosis, la fecha y el tipo de registro.
 const vacuna = document.getElementById("vacuna");
+const tipoRegistro = document.getElementById("tipo-registro");
 const dosis = document.getElementById("dosis");
 const lote = document.getElementById("lote");
 const etiquetaLote = document.getElementById("etiqueta-lote");
@@ -23,6 +25,7 @@ const seccionClasificacionDpt = document.getElementById("seccion-clasificacion-d
 const sinAntecedenteDpt = document.getElementById("sin-antecedente-dpt");
 const fechaAplicacion = document.getElementById("fecha_aplicacion");
 
+// Las clasificaciones y opciones especiales solo se solicitan cuando aplican al registro.
 function actualizarDosisCero() {
     const corresponde = idBiologicoSrp !== null
         && String(vacuna.value) === String(idBiologicoSrp)
@@ -38,7 +41,7 @@ function actualizarDosisCero() {
 }
 
 function actualizarClasificacionVph() {
-    const esVph = String(vacuna.value) === String(idBiologicoVph);
+    const esVph = tipoRegistro.value !== "antecedente" && String(vacuna.value) === String(idBiologicoVph);
     seccionClasificacionVph.hidden = !esVph;
     clasificacionVph.disabled = !esVph;
     clasificacionVph.required = esVph;
@@ -48,7 +51,7 @@ function actualizarClasificacionVph() {
 }
 
 function actualizarClasificacionHepatitisB() {
-    const esHepatitisB = String(vacuna.value) === String(idBiologicoHepatitisB);
+    const esHepatitisB = tipoRegistro.value !== "antecedente" && String(vacuna.value) === String(idBiologicoHepatitisB);
     const dosisSeleccionada = datosDosis.find(function(item) {
         return String(item.id_esquema_biologico_dosis) === String(dosis.value);
     });
@@ -79,7 +82,7 @@ function actualizarClasificacionHepatitisB() {
 }
 
 function actualizarClasificacionSr() {
-    const esSr = idBiologicoSr !== null
+    const esSr = tipoRegistro.value !== "antecedente" && idBiologicoSr !== null
         && String(vacuna.value) === String(idBiologicoSr);
     seccionClasificacionSr.hidden = !esSr;
     clasificacionSr.disabled = !esSr;
@@ -91,7 +94,7 @@ function actualizarClasificacionSr() {
 
 function actualizarClasificacionVaricelaHepatitisA() {
     const idSeleccionado = String(vacuna.value);
-    const esHepatitisA = idBiologicoHepatitisA !== null
+    const esHepatitisA = tipoRegistro.value !== "antecedente" && idBiologicoHepatitisA !== null
         && idSeleccionado === String(idBiologicoHepatitisA);
     seccionClasificacionVaricelaHepatitisA.hidden = !esHepatitisA;
     clasificacionVaricelaHepatitisA.disabled = !esHepatitisA;
@@ -108,6 +111,7 @@ function actualizarClasificacionVaricelaHepatitisA() {
     clasificacionVaricelaHepatitisA.value = "";
 }
 
+// Calcula la edad cumplida en la fecha de aplicación usando fechas UTC.
 function edadEnAniosAlAplicar() {
     const nacimientoMs = Date.parse(fechaNacimientoPaciente + "T00:00:00Z");
     const aplicacionMs = Date.parse(fechaAplicacion.value + "T00:00:00Z");
@@ -132,7 +136,7 @@ function edadEnAniosAlAplicar() {
 
 function actualizarRezagoVaricela() {
     const edad = edadEnAniosAlAplicar();
-    const corresponde = idBiologicoVaricela !== null
+    const corresponde = tipoRegistro.value !== "antecedente" && idBiologicoVaricela !== null
         && String(vacuna.value) === String(idBiologicoVaricela)
         && edad !== null
         && edad >= 2
@@ -153,7 +157,7 @@ function actualizarClasificacionDpt() {
         ? dosisSeleccionada.nombre_dosis.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         : "";
     const edad = edadEnAniosAlAplicar();
-    const corresponde = idBiologicoDpt !== null
+    const corresponde = tipoRegistro.value !== "antecedente" && idBiologicoDpt !== null
         && String(vacuna.value) === String(idBiologicoDpt)
         && nombreDosis.includes("unica")
         && edad !== null
@@ -167,6 +171,7 @@ function actualizarClasificacionDpt() {
     }
 }
 
+// Carga lotes del biológico elegido; los antecedentes se guardan sin afectar inventario.
 function cargarLotes(idBiologico) {
     lote.innerHTML = "";
 
@@ -182,6 +187,11 @@ function cargarLotes(idBiologico) {
 
     opcionInicial.textContent = "SELECCIONE UN LOTE";
     lote.disabled = false;
+
+    if (tipoRegistro.value === "antecedente") {
+        lote.appendChild(new Option("SOLO REGISTRO (SIN INVENTARIO NI REPORTES)", "solo_registro", true, true));
+        return;
+    }
 
     let hayLotesDisponibles = false;
     datosLotes.forEach(function(item) {
@@ -278,7 +288,7 @@ function actualizarModoReemplazo() {
 }
 
 function actualizarPreguntaReemplazo() {
-    const preguntar = biologicosConPreguntaReemplazo.some(function(id) {
+    const preguntar = tipoRegistro.value !== "antecedente" && biologicosConPreguntaReemplazo.some(function(id) {
         return String(id) === String(vacuna.value);
     });
     seccionReemplazo.hidden = !preguntar;
@@ -317,10 +327,12 @@ vacuna.addEventListener("change", function() {
     dosis.appendChild(opcionInicialDosis);
 
     datosDosis.forEach(function(item) {
-        if (String(item.id_biologico) === String(idBiologico)) {
+        if (String(item.id_biologico) === String(idBiologico)
+            && (tipoRegistro.value === "antecedente" || Number(item.id_esquema) === idEsquemaActual)) {
             const opcion = document.createElement("option");
             opcion.value = item.id_esquema_biologico_dosis;
-            opcion.textContent = item.nombre_dosis;
+            opcion.textContent = item.nombre_dosis
+                + (tipoRegistro.value === "antecedente" ? " - " + item.nombre_esquema : "");
             dosis.appendChild(opcion);
         }
     });
@@ -333,6 +345,25 @@ vacuna.addEventListener("change", function() {
     actualizarClasificacionDpt();
 });
 
+// Limita las aplicaciones al esquema vigente y permite consultar esquemas previos como antecedentes.
+function actualizarVacunasDisponibles() {
+    fechaAplicacion.min = tipoRegistro.value === "antecedente" ? fechaNacimientoPaciente : "";
+    fechaAplicacion.max = tipoRegistro.value === "antecedente" ? fechaActual : "";
+    vacuna.replaceChildren(new Option("SELECCIONE UNA VACUNA", ""));
+    const agregadas = new Set();
+    vacunasDisponibles.forEach(function(item) {
+        if (tipoRegistro.value !== "antecedente" && Number(item.id_esquema) !== idEsquemaActual) {
+            return;
+        }
+        if (!agregadas.has(String(item.id_biologico))) {
+            vacuna.appendChild(new Option(item.nombre_biologico, item.id_biologico));
+            agregadas.add(String(item.id_biologico));
+        }
+    });
+    vacuna.dispatchEvent(new Event("change"));
+}
+
+tipoRegistro.addEventListener("change", actualizarVacunasDisponibles);
 reemplazo.addEventListener("change", actualizarModoReemplazo);
 biologicoReemplazo.addEventListener("change", actualizarLotes);
 dosis.addEventListener("change", actualizarClasificacionHepatitisB);
@@ -349,3 +380,4 @@ actualizarClasificacionSr();
 actualizarClasificacionVaricelaHepatitisA();
 actualizarRezagoVaricela();
 actualizarClasificacionDpt();
+actualizarVacunasDisponibles();

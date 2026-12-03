@@ -17,6 +17,7 @@ inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_aplicacion
 require_once __DIR__ . "/funciones_vph.php";
 asegurarEsquemaVph($conexion);
 
+/** Escapa texto que se muestra en el formulario de registro confidencial de VPH. */
 function escaparVphConfidencial($valor)
 {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");

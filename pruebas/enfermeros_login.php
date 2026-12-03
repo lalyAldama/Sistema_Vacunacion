@@ -1,4 +1,5 @@
 <?php
+// Simula la disponibilidad de las bases para comprobar las rutas de autenticación de cada rol.
 if (extension_loaded("mysqli")) {
     throw new RuntimeException("Esta prueba debe ejecutarse con PHP -n, sin mysqli.");
 }

@@ -214,11 +214,20 @@ select:disabled {
 .tabla-contenedor,
 .contenedor-tabla {
     width: 100%;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
     background: #FFFFFF;
     border: 1px solid var(--borde);
     border-radius: var(--radio);
     margin-bottom: 20px;
+}
+
+@media print {
+    .tabla-contenedor,
+    .contenedor-tabla {
+        max-height: none;
+        overflow: visible;
+    }
 }
 
 table:not(.censo) {

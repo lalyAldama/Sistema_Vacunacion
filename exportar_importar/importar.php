@@ -1,21 +1,24 @@
 <?php
+// Recibe un paquete de unidad y aplica sus datos a la unidad central dentro de una transacción.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
     header("Location: ../login.php");
     exit();
 }
-if (($_SESSION["nombre_rol"] ?? "") !== "Supervisor") {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Supervisor", "Administrador"], true)) {
     http_response_code(403);
-    exit("La importación está disponible únicamente para el supervisor.");
+    exit("La importación está disponible únicamente para el supervisor y el administrador.");
 }
 
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../vacunacion/funciones_vph.php";
+require_once __DIR__ . "/../vacunacion/antecedentes_funciones.php";
 require_once __DIR__ . "/importar_funciones.php";
 require_once __DIR__ . "/../Inventario_inicial/funciones.php";
 inventarioInicialCrearDetalles($conexion);
 asegurarClasificacionDpt($conexion);
+asegurarLoteOpcionalAntecedentes($conexion);
 
 $idUsuarioCentral = (int)$_SESSION["id_usuario"];
 $tokenImportacion = hash_hmac(

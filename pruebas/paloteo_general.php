@@ -1,11 +1,13 @@
 <?php
 
+// Verifica que las aplicaciones se asignen a los renglones oficiales según sus reglas de edad y dosis.
 if (PHP_SAPI !== "cli" || !function_exists("mb_strtolower")) {
     fwrite(STDERR, "Se requiere PHP CLI con mbstring.\n");
     exit(2);
 }
 
 $casos = [];
+/** Agrega un caso con datos de paciente y aplicación para validar la asignación del renglón. */
 function caso($nombre, $renglon, $biologico, $dosis, $meses, $cambios = [], $historialNeumo = [])
 {
     global $casos;
@@ -42,11 +44,13 @@ function caso($nombre, $renglon, $biologico, $dosis, $meses, $cambios = [], $his
     ];
 }
 
+/** Registra un caso cuyo identificador también es el renglón que se espera obtener. */
 function fila($id, $biologico, $dosis, $meses, $cambios = [], $historialNeumo = [])
 {
     caso($id, $id, $biologico, $dosis, $meses, $cambios, $historialNeumo);
 }
 
+/** Prepara el antecedente de dos dosis infantiles de neumococo para casos de prueba. */
 function historialNeumoCompleto($fechaNacimiento)
 {
     $nacimiento = new DateTimeImmutable($fechaNacimiento);
@@ -248,6 +252,12 @@ foreach (["neumo" => "ANTI NEUMOCOCO 13 VALENTE", "neumo20" => "ANTI NEUMOCOCO 2
     caso("$prefijo tercera a los 24 meses", "{$prefijo}_rescate3", $bio, "Tercera", 24);
 }
 caso("Neumococo 13 tercera sin esquema completo a los 12 meses", "neumo_rescate3", "ANTI NEUMOCOCO 13 VALENTE", "Tercera", 12);
+$historialSoloRegistro = historialNeumoCompleto("2023-05-15");
+$historialSoloRegistro[0]["id_lote"] = null;
+$historialSoloRegistro[1]["id_lote"] = null;
+caso("Antecedentes no clasifican tercera neumocócica", "neumo_rescate3", "ANTI NEUMOCOCO 13 VALENTE", "Tercera", 12, [], $historialSoloRegistro);
+caso("Antecedente no se suma al paloteo", null, "BCG", "Única", 12, ["id_lote" => null]);
+$casos[count($casos) - 1]["sin_clasificar"] = 0;
 $fechaNacimientoNeumoTardio = (new DateTimeImmutable("2024-05-15"))->modify("-18 months");
 $historialNeumoTardio = historialNeumoCompleto($fechaNacimientoNeumoTardio->format("Y-m-d"));
 $historialNeumoTardio[1]["fecha_aplicacion"] =
@@ -368,7 +378,7 @@ foreach ($casos as $caso) {
     $claveEsperada = $caso["esperado"] . (!empty($caso["anual"]) ? ":5" : "");
     $esperado = $caso["esperado"] === null ? [] : [$claveEsperada => 1];
     $correcto = $observados === $esperado
-        && $resultado["aplicacionesSinClasificar"] === ($caso["esperado"] === null ? 1 : 0);
+        && $resultado["aplicacionesSinClasificar"] === ($caso["sin_clasificar"] ?? ($caso["esperado"] === null ? 1 : 0));
     if ($caso["esperado"] !== null) {
         $cubiertos[$caso["esperado"]] = true;
     }

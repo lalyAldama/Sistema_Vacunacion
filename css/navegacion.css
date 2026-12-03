@@ -1,3 +1,4 @@
+/* Botón flotante para regresar al menú, con estados accesibles y ajuste móvil. */
 .boton-menu-principal {
     position: fixed;
     right: 24px;

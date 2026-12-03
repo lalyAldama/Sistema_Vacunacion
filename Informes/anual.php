@@ -36,17 +36,20 @@ if (!is_array($datosPaloteoAnual)) {
     die("No fue posible obtener los conteos del informe anual.");
 }
 
+/** Escapa datos que se muestran en el informe anual. */
 function escaparInformeAnual($valor)
 {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
 }
 
+/** Formatea un número con hasta dos decimales y separador de miles. */
 function numeroInformeAnual($valor)
 {
     $texto = number_format((float)$valor, 2, ".", ",");
     return rtrim(rtrim($texto, "0"), ".");
 }
 
+/** Aplica a un valor el formato numérico definido por la celda de la plantilla. */
 function numeroCeldaInformeAnual($valor, $formato)
 {
     $decimales = in_array((int)$formato, [1, 3], true)
@@ -59,6 +62,7 @@ function numeroCeldaInformeAnual($valor, $formato)
     return number_format((float)$valor, $decimales, ".", $separadorMiles);
 }
 
+/** Convierte el número ordinal de una columna a la notación de Excel. */
 function columnaInformeAnual($numero)
 {
     $columna = "";
@@ -70,6 +74,7 @@ function columnaInformeAnual($numero)
     return $columna;
 }
 
+/** Agrupa una clave de paloteo en la categoría de vacuna correspondiente al informe anual. */
 function claveRenglonInformeAnual($id)
 {
     if (str_starts_with($id, "bcg_")) {
@@ -128,6 +133,7 @@ function claveRenglonInformeAnual($id)
     return null;
 }
 
+/** Calcula el conteo del renglón para un mes, sumando sus ajustes manuales. */
 function conteoMensualInformeAnual($datos, $idRenglon, $mes)
 {
     $conteo = (int)($datos["conteosPorMes"][$idRenglon][$mes] ?? 0);
@@ -1116,10 +1122,6 @@ for ($numeroFilaAnual = 2; $numeroFilaAnual <= 57; $numeroFilaAnual++) {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
                 Consultar
             </button>
-            <a class="boton boton-secundario" href="mensual_general.php?anio=<?php echo $anioInformeAnual; ?>" title="Abrir informes mensuales">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
-                Informe mensual
-            </a>
             <button type="button" class="boton-secundario" title="Imprimir informe" aria-label="Imprimir informe" onclick="window.print()">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path><path d="M7 14h10v7H7zM18 11h.01"></path></svg>
                 Imprimir
@@ -1143,10 +1145,6 @@ for ($numeroFilaAnual = 2; $numeroFilaAnual <= 57; $numeroFilaAnual++) {
                 Guardar metas
             </button>
             <?php endif; ?>
-            <button type="submit" name="descargar" value="1" title="Descargar formato anual oficial" aria-label="Descargar Excel anual">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"></path><path d="M5 17v4h14v-4"></path></svg>
-                Descargar Excel
-            </button>
             <span class="estado" id="estado-encabezados" aria-live="polite">Guarda las metas para incluir los encabezados en el paquete de la unidad.</span>
         </div>
         <div class="hoja-scroll">

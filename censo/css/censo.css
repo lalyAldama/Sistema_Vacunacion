@@ -162,7 +162,8 @@ button.btn-verde:disabled:hover {
 
 .tabla-scroll {
     width: 100%;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
     margin-top: 12px;
     background: #FFFFFF;
     border: 1px solid #B8CDD4;
@@ -296,7 +297,8 @@ button.btn-verde:disabled:hover {
 
 .tabla-resultados-scroll {
     width: 100%;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
 }
 
 .tabla-resultados {
@@ -513,7 +515,9 @@ button.btn-verde:disabled:hover {
         background: transparent;
     }
 
-    .tabla-scroll {
+    .tabla-scroll,
+    .tabla-resultados-scroll {
+        max-height: none;
         overflow: visible;
         border: 0;
     }

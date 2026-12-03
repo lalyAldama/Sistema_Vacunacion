@@ -3,6 +3,7 @@ require_once __DIR__ . "/config/seguridad.php";
 require_once __DIR__ . "/config/conexion_unidad.php";
 require_once __DIR__ . "/usuarios/enfermeros_funciones.php";
 
+// Las cuentas de coordinación se autentican en la base central; el personal, en la base de su unidad.
 $mensaje = isset($_GET["sesion"]) && $_GET["sesion"] === "expirada"
     ? "Tu sesión expiró. Inicia sesión nuevamente."
     : "";
@@ -41,6 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         mysqli $conexionAutenticacion,
         string $nombreUsuario
     ) use ($sql) {
+        // La misma consulta parametrizada se usa para comprobar las credenciales en cualquiera de las bases.
         $stmt = $conexionAutenticacion->prepare($sql);
         if (!$stmt) {
             http_response_code(500);

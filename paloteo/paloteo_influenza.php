@@ -17,11 +17,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     unidadExigirPermisoEscritura();
 }
 
+/** Escapa valores que se imprimen en el paloteo de influenza. */
 function hInfluenza($value)
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
 }
 
+/** Normaliza texto usado para comparar etiquetas del reporte de influenza. */
 function textoInfluenza($value)
 {
     $value = mb_strtolower(trim((string)$value), "UTF-8");
@@ -31,15 +33,9 @@ function textoInfluenza($value)
     ]);
 }
 
-function ajusteInfluenza($ajustes, $id, $campo)
-{
-    $valor = $ajustes[$id][$campo] ?? 0;
-    return is_numeric($valor) ? (int)$valor : 0;
-}
-
-$mesesTemporada = [10, 11, 12, 1, 2, 3];
+$mesesTemporada = range(1, 12);
 $mesActual = (int)date("n");
-$mesPredeterminado = in_array($mesActual, $mesesTemporada, true) ? $mesActual : 3;
+$mesPredeterminado = $mesActual;
 $anioPredeterminado = (int)date("Y");
 $periodo = $_SERVER["REQUEST_METHOD"] === "POST" ? $_POST : $_GET;
 $mesValor = $periodo["mes"] ?? $mesPredeterminado;
@@ -58,7 +54,7 @@ if (
     || $anio > 2100
 ) {
     http_response_code(400);
-    exit("El paloteo de influenza solo está disponible de octubre a marzo.");
+    exit("El paloteo de influenza recibió un mes no válido.");
 }
 $fechaInicio = new DateTimeImmutable(sprintf("%04d-%02d-01", $anio, $mes));
 $fechaFin = $fechaInicio->modify("+1 month");
@@ -148,7 +144,6 @@ $encabezado = array_merge([
     "sector" => "",
     "responsable" => $nombreResponsable
 ], array_intersect_key($datosGuardados["encabezado"], $camposEncabezado));
-$ajustes = $datosGuardados["ajustes"];
 $mensajeError = "";
 
 $rangosDosis = [
@@ -186,18 +181,6 @@ $riesgos = [
     ["inmunosupresion", "Personas con inmunosupresión adquirida por enfermedad o tratamiento, excepto VIH/SIDA", [9]],
     ["otros", "Otros grupos", [10, 11, 14, 15]]
 ];
-$prioridadRiesgo = [
-    ["vih", [1]],
-    ["diabetes", [2]],
-    ["obesidad", [3]],
-    ["cardiopatias", [4, 12, 13]],
-    ["pulmonar", [5]],
-    ["cancer", [6]],
-    ["congenitas", [7]],
-    ["renal", [8]],
-    ["inmunosupresion", [9]],
-    ["otros", [10, 11, 14, 15]]
-];
 $conteos = [];
 $agregarFila = function ($id) use (&$conteos) {
     $conteos[$id] = ["no_migrantes" => 0, "migrantes" => 0];
@@ -216,212 +199,68 @@ foreach ($riesgos as [$claveRiesgo]) {
     }
 }
 
-$sqlAplicaciones = "SELECT av.fecha_aplicacion, p.fecha_nacimiento, p.embarazo,
-                           p.personal_salud, p.estatus_migratorio, d.nombre_dosis,
-                           COALESCE(b_aplicado.nombre_biologico, b.nombre_biologico) AS nombre_biologico,
-                           (SELECT GROUP_CONCAT(pc.id_comorbilidad)
-                            FROM PACIENTE_COMORBILIDAD pc
-                            WHERE pc.id_paciente = p.id_paciente) AS comorbilidades
-                    FROM APLICACION_VACUNA av
-                    INNER JOIN PACIENTE p ON p.id_paciente = av.id_paciente
-                    INNER JOIN ESQUEMA_BIOLOGICO_DOSIS ebd
-                        ON ebd.id_esquema_biologico_dosis = av.id_esquema_biologico_dosis
-                    INNER JOIN ESQUEMA_BIOLOGICO eb
-                        ON eb.id_esquema_biologico = ebd.id_esquema_biologico
-                    INNER JOIN BIOLOGICO b ON b.id_biologico = eb.id_biologico
-                    INNER JOIN DOSIS d ON d.id_dosis = ebd.id_dosis
-                    LEFT JOIN LOTE l ON l.id_lote = av.id_lote
-                    LEFT JOIN PRESENTACION pr ON pr.id_presentacion = l.id_presentacion
-                    LEFT JOIN BIOLOGICO b_aplicado ON b_aplicado.id_biologico = pr.id_biologico
-                    WHERE av.id_unidad = ? AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?
-                      AND (LOWER(b.nombre_biologico) LIKE '%influenza%'
-                           OR LOWER(b_aplicado.nombre_biologico) LIKE '%influenza%')
-                    ORDER BY av.fecha_aplicacion, d.nombre_dosis";
-$stmtAplicaciones = $conexion->prepare($sqlAplicaciones);
-if (!$stmtAplicaciones) {
-    die("Error al preparar el conteo de influenza: " . $conexion->error);
+// Las cantidades salen del paloteo general, ya con sus ajustes manuales.
+$datosGeneral = (function ($mes, $anio) {
+    global $conexion;
+    if (!defined("INFORME_MENSUAL_SOLICITANDO_CONTEOS")) {
+        define("INFORME_MENSUAL_SOLICITANDO_CONTEOS", true);
+    }
+    $_GET["mes"] = $mes;
+    $_GET["anio"] = $anio;
+    if ($_SERVER["REQUEST_METHOD"] === "POST") {
+        $_POST["mes"] = $mes;
+        $_POST["anio"] = $anio;
+    }
+    return require __DIR__ . "/paloteo_general.php";
+})($mes, $anio);
+if (!is_array($datosGeneral)) {
+    die("No fue posible obtener los conteos del paloteo general.");
 }
-$stmtAplicaciones->bind_param("iss", $idUnidad, $inicioSql, $finSql);
-if (!$stmtAplicaciones->execute()) {
-    die("Error al consultar las aplicaciones de influenza: " . $stmtAplicaciones->error);
-}
-$resultadoAplicaciones = $stmtAplicaciones->get_result();
-$aplicacionesSinClasificar = 0;
-while ($aplicacion = $resultadoAplicaciones->fetch_assoc()) {
-    $fechaAplicacion = DateTimeImmutable::createFromFormat(
-        "!Y-m-d",
-        (string)$aplicacion["fecha_aplicacion"]
-    );
-    $fechaNacimiento = DateTimeImmutable::createFromFormat(
-        "!Y-m-d",
-        (string)$aplicacion["fecha_nacimiento"]
-    );
-    if (!$fechaAplicacion || !$fechaNacimiento || $fechaNacimiento > $fechaAplicacion) {
-        die("Se encontró una fecha inválida en una aplicación de influenza o expediente.");
+
+$cantidadGeneral = function ($idGeneral) use ($datosGeneral) {
+    $automatico = $datosGeneral["automaticos"][$idGeneral] ?? null;
+    if ($automatico === null) {
+        return ["no_migrantes" => 0, "migrantes" => 0];
     }
-
-    $edad = $fechaNacimiento->diff($fechaAplicacion);
-    $edadMeses = $edad->y * 12 + $edad->m;
-    $comorbilidades = array_map(
-        "intval",
-        array_filter(explode(",", (string)$aplicacion["comorbilidades"]), "strlen")
-    );
-    $nombreDosis = textoInfluenza($aplicacion["nombre_dosis"]);
-    $tipoDosis = str_contains($nombreDosis, "refuerzo")
-        ? "refuerzo"
-        : (str_contains($nombreDosis, "anual")
-            ? "anual"
-            : (str_contains($nombreDosis, "primera") || preg_match('/(^|\D)1(\D|$)/', $nombreDosis)
-                ? "primera"
-                : (str_contains($nombreDosis, "segunda") || preg_match('/(^|\D)2(\D|$)/', $nombreDosis)
-                    ? "segunda"
-                    : "")));
-    $idFila = null;
-
-    $esPoblacionRiesgo = $edadMeses >= 60 && $edadMeses < 720;
-    if ($esPoblacionRiesgo && (int)$aplicacion["embarazo"] === 1) {
-        $idFila = "influenza_riesgo_embarazo";
-    } elseif ($esPoblacionRiesgo && (int)$aplicacion["personal_salud"] === 1) {
-        $idFila = "influenza_riesgo_salud";
-    } elseif ($esPoblacionRiesgo && $comorbilidades) {
-        foreach ($prioridadRiesgo as [$claveRiesgo, $idsRiesgo]) {
-            if ($idsRiesgo && array_intersect($idsRiesgo, $comorbilidades)) {
-                $rangoEdad = $edadMeses < 120
-                    ? "5_9"
-                    : ($edadMeses < 240 ? "10_19" : "20_59");
-                $idFila = "influenza_riesgo_{$claveRiesgo}_{$rangoEdad}";
-                break;
-            }
+    $ajuste = is_array($datosGeneral["ajustes"][$idGeneral] ?? null)
+        ? $datosGeneral["ajustes"][$idGeneral]
+        : [];
+    $noMigrantes = 0;
+    foreach ($automatico["dias"] as $dia => $conteoDia) {
+        if ($dia > $datosGeneral["diasMes"]) {
+            continue;
         }
+        $ajusteDia = $ajuste["dias"][$dia] ?? 0;
+        $noMigrantes += $conteoDia + (is_numeric($ajusteDia) ? (int)$ajusteDia : 0);
     }
-    if ($idFila === null && in_array($tipoDosis, ["primera", "segunda"], true)) {
-        foreach ($rangosDosis[$tipoDosis] as [$claveRango, $_etiqueta, $minimo, $maximo]) {
-            if ($edadMeses >= $minimo && $edadMeses < $maximo) {
-                $idFila = "influenza_{$tipoDosis}_{$claveRango}";
-                break;
-            }
-        }
-    }
-    if ($idFila === null && in_array($tipoDosis, ["anual", "refuerzo"], true) && $edadMeses >= 18) {
-        foreach ($rangosDosis["anual"] as [$claveRango, $_etiqueta, $minimo, $maximo]) {
-            if ($edadMeses >= $minimo && ($maximo === null || $edadMeses < $maximo)) {
-                $idFila = "influenza_anual_{$claveRango}";
-                break;
-            }
-        }
-    }
-    if ($idFila === null || !isset($conteos[$idFila])) {
-        $aplicacionesSinClasificar++;
-        continue;
-    }
+    $ajusteMigrantes = $ajuste["migrantes"] ?? 0;
+    return [
+        "no_migrantes" => $noMigrantes,
+        "migrantes" => $automatico["migrantes"]
+            + (is_numeric($ajusteMigrantes) ? (int)$ajusteMigrantes : 0)
+    ];
+};
 
-    $estatusMigratorio = textoInfluenza($aplicacion["estatus_migratorio"]);
-    $columna = $estatusMigratorio !== "" && $estatusMigratorio !== "no aplica"
-        ? "migrantes"
-        : "no_migrantes";
-    $conteos[$idFila][$columna]++;
-}
-$stmtAplicaciones->close();
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $ajustesRecibidos = $_POST["ajustes"] ?? [];
-    $encabezadoRecibido = $_POST["encabezado"] ?? [];
-    if (!is_array($ajustesRecibidos) || !is_array($encabezadoRecibido)) {
-        $mensajeError = "No se recibieron datos válidos para guardar el paloteo.";
+// El general separa asma de enfermedad pulmonar y no tiene renglón de congénitas.
+foreach (array_keys($conteos) as $idFila) {
+    if (preg_match('/^influenza_riesgo_pulmonar_(.+)$/', $idFila, $coincidencia)) {
+        $idsGeneral = [
+            "influenza_riesgo_asma_" . $coincidencia[1],
+            "influenza_riesgo_pulmonar_" . $coincidencia[1]
+        ];
+    } elseif (str_starts_with($idFila, "influenza_riesgo_congenitas_")) {
+        $idsGeneral = [];
     } else {
-        $ajustesValidados = [];
-        foreach ($ajustesRecibidos as $idFila => $valores) {
-            if (!isset($conteos[$idFila]) || !is_array($valores)) {
-                $mensajeError = "El formulario contiene un renglón que ya no existe.";
-                break;
-            }
-            foreach (["no_migrantes", "migrantes"] as $campo) {
-                $valor = $valores[$campo] ?? "0";
-                if (
-                    (!is_string($valor) && !is_int($valor))
-                    || !preg_match('/^-?\d{1,6}$/', (string)$valor)
-                ) {
-                    $mensajeError = "Los ajustes deben ser números enteros entre -999999 y 999999.";
-                    break 2;
-                }
-                $ajuste = (int)$valor;
-                if ($conteos[$idFila][$campo] + $ajuste < 0) {
-                    $mensajeError = "Un ajuste no puede dejar un conteo final menor que cero.";
-                    break 2;
-                }
-                $ajustesValidados[$idFila][$campo] = $ajuste;
-            }
-        }
-
-        $encabezadoValidado = [];
-        foreach ($camposEncabezado as $campo => $_etiqueta) {
-            $valor = $encabezadoRecibido[$campo] ?? "";
-            if (!is_string($valor) || mb_strlen($valor, "UTF-8") > 150) {
-                $mensajeError = "Los datos del encabezado deben tener un máximo de 150 caracteres.";
-                break;
-            }
-            $encabezadoValidado[$campo] = trim($valor);
-        }
-
-        if ($mensajeError === "") {
-            $datosJson = json_encode(
-                ["ajustes" => $ajustesValidados, "encabezado" => $encabezadoValidado],
-                JSON_UNESCAPED_UNICODE
-            );
-            if ($datosJson === false) {
-                $mensajeError = "No fue posible preparar los datos para guardarlos.";
-            } else {
-                $stmtGuardar = $conexion->prepare(
-                    "INSERT INTO PALOTEO_INFLUENZA (id_unidad, anio, mes, datos_json, id_usuario)
-                     VALUES (?, ?, ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE datos_json = VALUES(datos_json), id_usuario = VALUES(id_usuario)"
-                );
-                if (!$stmtGuardar) {
-                    die("Error al preparar el guardado del paloteo: " . $conexion->error);
-                }
-                $stmtGuardar->bind_param("iiisi", $idUnidad, $anio, $mes, $datosJson, $idUsuario);
-                $conexion->begin_transaction();
-                if (!$stmtGuardar->execute()) {
-                    $conexion->rollback();
-                    die("Error al guardar el paloteo: " . $stmtGuardar->error);
-                }
-                $stmtIdPaloteo = $conexion->prepare(
-                    "SELECT id_paloteo FROM PALOTEO_INFLUENZA WHERE id_unidad = ? AND anio = ? AND mes = ? LIMIT 1"
-                );
-                $stmtIdPaloteo->bind_param("iii", $idUnidad, $anio, $mes);
-                if (!$stmtIdPaloteo->execute()) {
-                    $conexion->rollback();
-                    die("No se pudo consultar el identificador del paloteo.");
-                }
-                $idPaloteoCentral = (int)$stmtIdPaloteo->get_result()->fetch_assoc()["id_paloteo"];
-                $stmtIdPaloteo->close();
-                correccionesRegistrarCambio($conexion, (int)$idUnidad, "PALOTEO_INFLUENZA", [
-                    "id_paloteo_central" => $idPaloteoCentral,
-                    "anio" => (int)$anio,
-                    "mes" => (int)$mes,
-                    "datos_json" => $datosJson
-                ]);
-                if (!$conexion->commit()) {
-                    $conexion->rollback();
-                    die("No se pudo confirmar el guardado del paloteo.");
-                }
-                $stmtGuardar->close();
-                header("Location: paloteo_influenza.php?mes={$mes}&anio={$anio}&guardado=1");
-                exit();
-            }
-        }
-        $ajustes = $ajustesRecibidos;
-        if (isset($encabezadoValidado["entidad"])) {
-            $encabezado = array_merge($encabezado, $encabezadoValidado);
-        } else {
-            foreach ($camposEncabezado as $campo => $_etiqueta) {
-                if (is_string($encabezadoRecibido[$campo] ?? null)) {
-                    $encabezado[$campo] = trim($encabezadoRecibido[$campo]);
-                }
-            }
-        }
+        $idsGeneral = [$idFila];
+    }
+    foreach ($idsGeneral as $idGeneral) {
+        $cantidad = $cantidadGeneral($idGeneral);
+        $conteos[$idFila]["no_migrantes"] += $cantidad["no_migrantes"];
+        $conteos[$idFila]["migrantes"] += $cantidad["migrantes"];
     }
 }
+$aplicacionesSinClasificar =
+    (int)($datosGeneral["aplicacionesSinClasificarPorFamilia"]["influenza"] ?? 0);
 
 $gruposInfluenza = [
     ["poblacion" => "Población blanco", "grupo" => "Primera dosis",
@@ -455,17 +294,15 @@ foreach ($gruposInfluenza as $grupo) {
     $filasPorPoblacion[$grupo["poblacion"]] =
         ($filasPorPoblacion[$grupo["poblacion"]] ?? 0) + count($grupo["filas"]);
 }
-$conteoFila = function ($idsFila) use ($conteos, $ajustes) {
+$conteoFila = function ($idsFila) use ($conteos) {
     $noMigrantes = 0;
     $migrantes = 0;
     foreach ($idsFila as $idFila) {
         if (!isset($conteos[$idFila])) {
             continue;
         }
-        $noMigrantes += $conteos[$idFila]["no_migrantes"]
-            + ajusteInfluenza($ajustes, $idFila, "no_migrantes");
-        $migrantes += $conteos[$idFila]["migrantes"]
-            + ajusteInfluenza($ajustes, $idFila, "migrantes");
+        $noMigrantes += $conteos[$idFila]["no_migrantes"];
+        $migrantes += $conteos[$idFila]["migrantes"];
     }
     return [$noMigrantes, $migrantes];
 };
@@ -480,18 +317,8 @@ foreach ($gruposInfluenza as $grupo) {
 }
 
 if (defined("INFORME_MENSUAL_INFLUENZA_SOLICITANDO_CONTEOS")) {
-    $conteosInforme = [];
-    foreach ($conteos as $idFila => $conteo) {
-        $conteosInforme[$idFila] = [
-            "no_migrantes" => $conteo["no_migrantes"]
-                + ajusteInfluenza($ajustes, $idFila, "no_migrantes"),
-            "migrantes" => $conteo["migrantes"]
-                + ajusteInfluenza($ajustes, $idFila, "migrantes")
-        ];
-    }
-
     return [
-        "conteos" => $conteosInforme,
+        "conteos" => $conteos,
         "encabezado" => $encabezado,
         "nombreUnidad" => $nombreUnidad,
         "nombreResponsable" => $nombreResponsable,
@@ -499,7 +326,6 @@ if (defined("INFORME_MENSUAL_INFLUENZA_SOLICITANDO_CONTEOS")) {
     ];
 }
 
-$guardado = ($_GET["guardado"] ?? "") === "1";
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -536,7 +362,7 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
         .dato label { flex: 0 0 auto; }
         .dato input { width: 100%; min-width: 0; padding: 3px; border: 0; border-bottom: 1px solid #607988; }
         .dato-largo { grid-column: span 2; }
-        .tabla-contenedor { overflow: auto; }
+        .tabla-contenedor { max-height: 70vh; overflow: auto; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
         th, td { border: 1px solid #8296a2; padding: 4px; text-align: center; }
         thead th { background: #e5edf1; color: #17364b; font-size: 9px; }
@@ -562,6 +388,7 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
             body { padding: 0; background: #fff; }
             .pagina, .hoja { width: 100%; max-width: none; margin: 0; border: 0; border-radius: 0; }
             .barra, .nota, .ajuste, .mas { display: none !important; }
+            .tabla-contenedor { max-height: none; overflow: visible; }
             .hoja { padding: 0; }
             .institucional { font-size: 8pt; line-height: 1.15; }
             h1 { margin: 2mm 0; font-size: 11pt; }
@@ -613,32 +440,17 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                 </svg>
             </button>
         </form>
-        <?php if (!$soloConsulta): ?>
-        <button class="primario guardar boton-icono" type="submit" form="formulario-paloteo-influenza" aria-label="Guardar paloteo de influenza" title="Guardar paloteo de influenza">
-            <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                <path d="M5 3h12l4 4v14H3V3h2Z"/>
-                <path d="M7 3v6h10V3M7 21v-8h10v8"/>
-            </svg>
-        </button>
-        <?php else: ?>
-        <span role="status">Modo de consulta: los ajustes no se pueden guardar.</span>
-        <?php endif; ?>
         <button class="secundario boton-icono" type="button" onclick="window.print()" aria-label="Imprimir o guardar como PDF" title="Imprimir o guardar como PDF">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path><path d="M7 14h10v7H7zM18 11h.01"></path>
             </svg>
         </button>
-        <?php if ($guardado): ?>
-            <p class="estado" role="status">Paloteo de influenza guardado para <?php echo hInfluenza($nombreMeses[$mes] . " " . $anio); ?>.</p>
-        <?php endif; ?>
         <?php if ($mensajeError !== ""): ?>
             <p class="error" role="alert"><?php echo hInfluenza($mensajeError); ?></p>
         <?php endif; ?>
     </div>
 
-    <form id="formulario-paloteo-influenza" method="post" action="paloteo_influenza.php?mes=<?php echo $mes; ?>&amp;anio=<?php echo $anio; ?>">
-        <input type="hidden" name="mes" value="<?php echo $mes; ?>">
-        <input type="hidden" name="anio" value="<?php echo $anio; ?>">
+    <div id="formulario-paloteo-influenza">
         <section class="hoja">
             <div class="institucional">
                 SUBSECRETARÍA DE POLÍTICAS DE SALUD Y BIENESTAR POBLACIONAL<br>
@@ -652,7 +464,6 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                     <div class="dato <?php echo in_array($campo, ["jurisdiccion", "responsable"], true) ? "dato-largo" : ""; ?>">
                         <label for="encabezado-<?php echo hInfluenza($campo); ?>"><?php echo hInfluenza($etiqueta); ?>:</label>
                         <input id="encabezado-<?php echo hInfluenza($campo); ?>"
-                               name="encabezado[<?php echo hInfluenza($campo); ?>]"
                                value="<?php echo hInfluenza($encabezado[$campo] ?? ""); ?>">
                     </div>
                 <?php endforeach; ?>
@@ -695,10 +506,6 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                                 [$noMigrantes, $migrantes] = $conteoFila($idsFila);
                                 $totalFila = $noMigrantes + $migrantes;
                                 $idAjuste = $idsFila[0];
-                                $ajusteNoMigrantes = ajusteInfluenza($ajustes, $idAjuste, "no_migrantes");
-                                $ajusteMigrantes = ajusteInfluenza($ajustes, $idAjuste, "migrantes");
-                                $baseNoMigrantes = $noMigrantes - $ajusteNoMigrantes;
-                                $baseMigrantes = $migrantes - $ajusteMigrantes;
                             ?>
                                 <tr>
                                     <?php if ($primeraFilaPoblacion): ?>
@@ -714,26 +521,8 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                                         <?php $primeraFilaGrupo = false; ?>
                                     <?php endif; ?>
                                     <td class="edad"><?php echo hInfluenza($etiquetaFila); ?></td>
-                                    <td>
-                                        <span class="conteo-auto"><?php echo $baseNoMigrantes; ?></span>
-                                        <span class="mas">+</span>
-                                        <input class="ajuste ajuste-no-migrantes" type="number" step="1" min="<?php echo -$baseNoMigrantes; ?>"
-                                               data-auto="<?php echo $baseNoMigrantes; ?>"
-                                               aria-label="Ajuste de no migrantes: <?php echo hInfluenza($grupo["grupo"] . ", " . $etiquetaFila); ?>"
-                                               name="ajustes[<?php echo hInfluenza($idAjuste); ?>][no_migrantes]"
-                                               value="<?php echo $ajusteNoMigrantes; ?>">
-                                        <span class="conteo-impresion"><?php echo $noMigrantes; ?></span>
-                                    </td>
-                                    <td>
-                                        <span class="conteo-auto"><?php echo $baseMigrantes; ?></span>
-                                        <span class="mas">+</span>
-                                        <input class="ajuste ajuste-migrantes" type="number" step="1" min="<?php echo -$baseMigrantes; ?>"
-                                               data-auto="<?php echo $baseMigrantes; ?>"
-                                               aria-label="Ajuste de migrantes: <?php echo hInfluenza($grupo["grupo"] . ", " . $etiquetaFila); ?>"
-                                               name="ajustes[<?php echo hInfluenza($idAjuste); ?>][migrantes]"
-                                               value="<?php echo $ajusteMigrantes; ?>">
-                                        <span class="conteo-impresion"><?php echo $migrantes; ?></span>
-                                    </td>
+                                    <td><?php echo $noMigrantes; ?></td>
+                                    <td><?php echo $migrantes; ?></td>
                                     <td class="conteo total-fila"><?php echo $totalFila; ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -742,9 +531,9 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                     <tfoot>
                         <tr>
                             <th colspan="3">TOTAL DE DOSIS APLICADAS</th>
-                            <th id="total-no-migrantes"><?php echo $totalNoMigrantes; ?></th>
-                            <th id="total-migrantes"><?php echo $totalMigrantes; ?></th>
-                            <th id="total-general"><?php echo $totalNoMigrantes + $totalMigrantes; ?></th>
+                            <th><?php echo $totalNoMigrantes; ?></th>
+                            <th><?php echo $totalMigrantes; ?></th>
+                            <th><?php echo $totalNoMigrantes + $totalMigrantes; ?></th>
                         </tr>
                     </tfoot>
                 </table>
@@ -756,31 +545,7 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                 </p>
             <?php endif; ?>
         </section>
-    </form>
+    </div>
 </main>
-<script>
-    function actualizarTotalesInfluenza() {
-        let totalNoMigrantes = 0;
-        let totalMigrantes = 0;
-        document.querySelectorAll("tbody tr").forEach(function (fila) {
-            const campoNoMigrantes = fila.querySelector(".ajuste-no-migrantes");
-            const campoMigrantes = fila.querySelector(".ajuste-migrantes");
-            const noMigrantes = Number(campoNoMigrantes.dataset.auto) + (Number(campoNoMigrantes.value) || 0);
-            const migrantes = Number(campoMigrantes.dataset.auto) + (Number(campoMigrantes.value) || 0);
-            fila.querySelectorAll(".conteo-impresion")[0].textContent = String(noMigrantes);
-            fila.querySelectorAll(".conteo-impresion")[1].textContent = String(migrantes);
-            fila.querySelector(".total-fila").textContent = String(noMigrantes + migrantes);
-            totalNoMigrantes += noMigrantes;
-            totalMigrantes += migrantes;
-        });
-        document.getElementById("total-no-migrantes").textContent = String(totalNoMigrantes);
-        document.getElementById("total-migrantes").textContent = String(totalMigrantes);
-        document.getElementById("total-general").textContent = String(totalNoMigrantes + totalMigrantes);
-    }
-
-    document.querySelectorAll(".ajuste").forEach(function (campo) {
-        campo.addEventListener("input", actualizarTotalesInfluenza);
-    });
-</script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 <?php
+// Simula el estado de una cuenta de unidad durante una solicitud autenticada.
 if (extension_loaded("mysqli")) {
     throw new RuntimeException("Esta prueba debe ejecutarse con PHP -n, sin mysqli.");
 }

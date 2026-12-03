@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * Abre la conexión de la unidad y, si se solicita, devuelve sus parámetros de conexión.
+ *
+ * @param array|null $datosConexion Recibe los parámetros usados para abrir la conexión.
+ * @return mysqli Conexión activa con el juego de caracteres configurado.
+ */
 function conexionAbrirUnidad(?array &$datosConexion = null): mysqli
 {
     $servidor = "localhost";

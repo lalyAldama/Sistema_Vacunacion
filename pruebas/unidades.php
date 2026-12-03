@@ -1,4 +1,5 @@
 <?php
+// Ejecuta casos de registro de unidades, validación de nombres y permisos del administrador.
 if (PHP_SAPI !== "cli" || !function_exists("mb_strtolower")) {
     fwrite(STDERR, "Se requiere PHP CLI con mbstring.\n");
     exit(2);

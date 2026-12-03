@@ -1,3 +1,4 @@
+// Actualiza los campos del formulario según la edad, el sexo y otras condiciones del paciente.
 const fechaNacimiento = document.getElementById("fecha_nacimiento");
 const edad = document.getElementById("edad");
 const tipoCenso = document.getElementById("tipo_censo");

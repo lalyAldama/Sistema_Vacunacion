@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
 
+// Administra el catálogo central de unidades que se seleccionan al consultar o importar información.
 $nombreUnidad = "";
 $errorFormulario = "";
 $mensajeExito = $_SESSION["unidad_central_mensaje"] ?? "";

@@ -1,17 +1,19 @@
 <?php
+// Convierte los cambios centrales a referencias locales y prepara el paquete cifrado para la unidad.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
     header("Location: ../login.php");
     exit();
 }
-if (($_SESSION["nombre_rol"] ?? "") !== "Supervisor") {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Supervisor", "Administrador"], true)) {
     http_response_code(403);
     exit("Acceso denegado.");
 }
 
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/correcciones_funciones.php";
+require_once __DIR__ . "/../paloteo/ajustes_lotes.php";
 
 $idUnidadDestino = filter_var($_POST["id_unidad_destino"] ?? null, FILTER_VALIDATE_INT);
 if ($idUnidadDestino === false || $idUnidadDestino < 1) {
@@ -138,6 +140,32 @@ try {
     }
     unset($cambio);
 
+    // Los lotes elegidos en los ajustes del paloteo viajan con el ID de la unidad, no el central.
+    $stmtLoteOrigen = $conexion->prepare(
+        "SELECT id_lote_origen FROM LOTE WHERE id_lote = ? AND id_unidad_origen = ? LIMIT 1"
+    );
+    if (!$stmtLoteOrigen) {
+        throw new RuntimeException("No se pudo preparar la conversión de lotes del paloteo.");
+    }
+    foreach ($cambios as &$cambio) {
+        if ($cambio["tabla"] !== "PALOTEO_GENERAL" || !is_string($cambio["datos"]["datos_json"] ?? null)) {
+            continue;
+        }
+        $cambio["datos"]["datos_json"] = paloteoConvertirLotesJson(
+            $cambio["datos"]["datos_json"],
+            static function (int $idLoteCentral) use ($stmtLoteOrigen, $idUnidadDestino): ?int {
+                $stmtLoteOrigen->bind_param("ii", $idLoteCentral, $idUnidadDestino);
+                if (!$stmtLoteOrigen->execute()) {
+                    return null;
+                }
+                $fila = $stmtLoteOrigen->get_result()->fetch_assoc();
+                return $fila && $fila["id_lote_origen"] !== null ? (int)$fila["id_lote_origen"] : null;
+            }
+        );
+    }
+    unset($cambio);
+    $stmtLoteOrigen->close();
+
     $paquete = [
         "formato" => "sistema-vacunacion-correcciones",
         "version" => 2,
@@ -188,7 +216,13 @@ try {
     exit(htmlspecialchars($error->getMessage(), ENT_QUOTES, "UTF-8"));
 }
 
-$nombreArchivo = "correcciones_" . (int)$unidad["id_unidad"] . "_" . gmdate("Ymd_His") . ".json";
+$nombreSeguroUnidad = trim(preg_replace(
+    '/[^A-Za-z0-9]+/', "_",
+    (string)iconv("UTF-8", "ASCII//TRANSLIT", (string)$unidad["nombre_unidad"])
+), "_");
+$nombreArchivo = "correcciones_"
+    . ($nombreSeguroUnidad !== "" ? $nombreSeguroUnidad : (int)$unidad["id_unidad"])
+    . "_" . gmdate("Ymd_His") . ".json";
 header("Content-Type: application/json; charset=utf-8");
 header("Content-Disposition: attachment; filename=\"" . $nombreArchivo . "\"");
 header("Content-Length: " . strlen($sobre));

@@ -1,5 +1,30 @@
 # Pruebas del paloteo general
 
+## Antecedentes de vacunación
+
+En el registro de vacunación, elige «Antecedente (solo registro)», la vacuna y
+la dosis del esquema correspondiente. El lote queda como «Solo registro» y la
+fecha debe estar entre el nacimiento y el día actual. Se pueden usar vacunas
+de esquemas anteriores presentes en el catálogo. Se conserva la comprobación
+de dosis duplicadas.
+
+El antecedente aparece en el expediente y en el censo nominal; no consume lote,
+no se contabiliza en paloteos, informes ni productividad y no interviene en la
+clasificación de otras aplicaciones en los reportes. Se incluye en la
+exportación a sede. Actualiza el sistema tanto en la unidad como en la sede
+antes de importar estos registros. Al abrir el registro o la importación, el
+sistema habilita los lotes vacíos en la tabla de aplicaciones; la cuenta de
+base de datos debe tener permiso ALTER.
+
+```powershell
+node pruebas\vacunacion_varicela.js
+& C:\xampp\php\php.exe pruebas\antecedentes.php
+& C:\xampp\php\php.exe pruebas\paloteo_general.php
+```
+
+La prueba de antecedentes simula el registro en un proceso aislado; no se
+conecta a MySQL ni sustituye una prueba de integración con las bases reales.
+
 ## Inicialización de sede o unidad
 
 El inicializador **no crea las bases ni todas las tablas**. Antes de usarlo,

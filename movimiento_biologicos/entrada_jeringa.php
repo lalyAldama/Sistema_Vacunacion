@@ -1,4 +1,5 @@
 <?php
+// Valida y registra entradas de jeringas, dejando el cambio disponible para sincronización.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {

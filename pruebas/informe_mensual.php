@@ -1,4 +1,5 @@
 <?php
+// Compara la vista y el archivo XLSX del informe con conteos y renglones esperados.
 if (PHP_SAPI !== "cli" || !function_exists("mb_strtolower")) {
     fwrite(STDERR, "Se requiere PHP CLI con mbstring.\n");
     exit(2);
@@ -41,6 +42,7 @@ $esperados = [
     "covid_salud" => "VCV21"
 ];
 
+/** Ejecuta el informe en un proceso aislado con la base de datos simulada. */
 function ejecutarInformePrueba($entrada)
 {
     $comando = [
@@ -65,6 +67,7 @@ function ejecutarInformePrueba($entrada)
     return $resultado;
 }
 
+/** Comprueba totales, códigos, pendientes y desgloses en HTML y en el Excel generado. */
 function comprobarInforme($entrada, $valoresEsperados, $pendientesEsperados, $desglosesEsperados = [])
 {
     $datos = ejecutarInformePrueba($entrada);

@@ -87,12 +87,12 @@ function obtenerExistencia($conexion, $idLote, $idUnidad) {
     $fila = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    return $fila;
+    return paloteoDescontarAjustesExistencia($conexion, $fila, $idLote, $idUnidad);
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $idLote = filter_input(INPUT_POST, "id_lote", FILTER_VALIDATE_INT);
-    $idReceptora = filter_input(INPUT_POST, "id_unidad_receptora", FILTER_VALIDATE_INT);
+    $unidadReceptora = trim(preg_replace('/\s+/u', ' ', (string)($_POST["unidad_receptora"] ?? "")));
     $frascosTexto = trim((string)($_POST["cantidad_frascos"] ?? ""));
     $frascos = ctype_digit($frascosTexto)
         ? filter_var($frascosTexto, FILTER_VALIDATE_INT)
@@ -100,14 +100,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $fecha = $_POST["fecha_movimiento"] ?? "";
     $observaciones = trim($_POST["observaciones"] ?? "");
 
-    if (!$idLote || !$idReceptora || !$frascos || $frascos < 1) {
+    $observacionesGuardar = "Unidad receptora: " . $unidadReceptora . "\n" . $observaciones;
+
+    if (!$idLote || $unidadReceptora === "" || !$frascos || $frascos < 1) {
         $error = "Revisa el lote, la unidad destinataria y la cantidad de frascos.";
-    } elseif ($idReceptora === $idUnidad) {
-        $error = "La unidad destinataria debe ser diferente a la unidad de origen.";
     } elseif (!DateTime::createFromFormat("Y-m-d", $fecha)) {
         $error = "La fecha no es válida.";
-    } elseif (mb_strlen($observaciones, "UTF-8") > 500) {
-        $error = "Las observaciones no deben superar 500 caracteres.";
+    } elseif (mb_strlen($observacionesGuardar, "UTF-8") > 500) {
+        $error = "La unidad destinataria y las observaciones no deben superar 500 caracteres en conjunto.";
     } else {
         try {
             $conexion->begin_transaction();
@@ -143,6 +143,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             $stmt = $conexion->prepare($sql);
+            $idReceptora = null;
             $stmt->bind_param(
                 "iisiisiis",
                 $idUnidad,
@@ -153,7 +154,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $fecha,
                 $necesidad,
                 $idReceptora,
-                $observaciones
+                $observacionesGuardar
             );
             $stmt->execute();
             $idMovimientoCentral = (int)$conexion->insert_id;
@@ -168,39 +169,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 "cantidad_dosis" => (int)$dosis,
                 "fecha_movimiento" => (string)$fecha,
                 "necesidad" => (int)$necesidad,
-                "id_unidad_receptora" => (int)$idReceptora,
-                "observaciones" => (string)$observaciones
+                "id_unidad_receptora" => null,
+                "observaciones" => $observacionesGuardar
             ];
             correccionesRegistrarCambio(
                 $conexion,
                 (int)$idUnidad,
-                "MOVIMIENTO_BIOLOGICO",
-                $datosCorreccionMovimiento
-            );
-
-            $stmtDatosLote = $conexion->prepare(
-                "SELECT id_presentacion, numero_lote, fecha_caducidad
-                 FROM LOTE WHERE id_lote = ? LIMIT 1"
-            );
-            $stmtDatosLote->bind_param("i", $idLote);
-            if (!$stmtDatosLote->execute()) {
-                throw new RuntimeException("No se pudieron consultar los datos del lote donado.");
-            }
-            $datosLote = $stmtDatosLote->get_result()->fetch_assoc();
-            $stmtDatosLote->close();
-            if (!$datosLote) {
-                throw new RuntimeException("No se encontraron los datos del lote donado.");
-            }
-
-            correccionesRegistrarCambio($conexion, (int)$idReceptora, "LOTE", [
-                "id_lote_central" => (int)$idLote,
-                "id_presentacion" => (int)$datosLote["id_presentacion"],
-                "numero_lote" => (string)$datosLote["numero_lote"],
-                "fecha_caducidad" => (string)$datosLote["fecha_caducidad"]
-            ]);
-            correccionesRegistrarCambio(
-                $conexion,
-                (int)$idReceptora,
                 "MOVIMIENTO_BIOLOGICO",
                 $datosCorreccionMovimiento
             );
@@ -215,13 +189,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 }
-
-$unidades = $conexion->query(
-    "SELECT id_unidad, nombre_unidad
-     FROM UNIDAD
-     WHERE id_unidad <> " . $idUnidad . "
-     ORDER BY nombre_unidad"
-);
 
 $sqlLotes = "SELECT l.id_lote, l.numero_lote, l.fecha_caducidad,
                     b.nombre_biologico, p.nombre_presentacion,
@@ -275,15 +242,10 @@ if (!$lotes) {
             <?php endwhile; ?>
         </select><br><br>
 
-        <label for="id_unidad_receptora"><strong>UNIDAD DESTINATARIA:</strong></label><br>
-        <select name="id_unidad_receptora" id="id_unidad_receptora" required>
-            <option value="">Seleccione una unidad</option>
-            <?php while ($unidad = $unidades->fetch_assoc()): ?>
-                <option value="<?php echo (int)$unidad["id_unidad"]; ?>">
-                    <?php echo h($unidad["nombre_unidad"]); ?>
-                </option>
-            <?php endwhile; ?>
-        </select><br><br>
+        <label for="unidad_receptora"><strong>UNIDAD DESTINATARIA:</strong></label><br>
+        <input type="text" name="unidad_receptora" id="unidad_receptora"
+               maxlength="150" required
+               value="<?php echo h($_POST["unidad_receptora"] ?? ""); ?>"><br><br>
 
         <label for="cantidad_frascos"><strong>CANTIDAD DE FRASCOS:</strong></label><br>
         <input type="number" name="cantidad_frascos" id="cantidad_frascos"

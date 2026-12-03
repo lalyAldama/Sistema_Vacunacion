@@ -1,8 +1,9 @@
 <?php
 
+/** Prepara el registro central que conserva los cambios hechos por coordinación. */
 function correccionesAsegurarRegistroCentral(mysqli $conexion): void
 {
-    if (($_SESSION["nombre_rol"] ?? "") !== "Supervisor") {
+    if (!in_array($_SESSION["nombre_rol"] ?? "", ["Supervisor", "Administrador"], true)) {
         return;
     }
 
@@ -26,6 +27,7 @@ function correccionesAsegurarRegistroCentral(mysqli $conexion): void
     }
 }
 
+/** Guarda un cambio permitido para que la unidad pueda aplicarlo después. */
 function correccionesRegistrarCambio(
     mysqli $conexion,
     int $idUnidad,
@@ -80,6 +82,7 @@ function correccionesRegistrarCambio(
     $stmt->close();
 }
 
+/** Descifra y descomprime el sobre cifrado que contiene una exportación de correcciones. */
 function correccionesDescifrarSobre(array $sobre, string $contrasena, string $ad): array
 {
     if (

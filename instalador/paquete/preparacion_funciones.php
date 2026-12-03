@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/config/inicializacion_funciones.php";
 
+/** Ejecuta un comando local y devuelve su salida, reportando fallos de ejecución. */
 function preparacionComando(array $comando): string
 {
     $proceso = proc_open($comando, [0 => ["pipe", "r"], 1 => ["pipe", "w"], 2 => ["pipe", "w"]], $tuberias);
@@ -18,6 +19,7 @@ function preparacionComando(array $comando): string
     return $salida;
 }
 
+/** Restringe los permisos del archivo de configuración a cuentas administrativas y al proceso actual. */
 function preparacionProtegerArchivo(string $ruta): void
 {
     $sistema = getenv("SystemRoot");
@@ -35,6 +37,7 @@ function preparacionProtegerArchivo(string $ruta): void
     ]);
 }
 
+/** Importa el SQL de estructura en una base y consume todos los resultados de la operación. */
 function preparacionImportar(mysqli $conexion, string $archivo): void
 {
     $sql = file_get_contents($archivo);
@@ -54,6 +57,11 @@ function preparacionImportar(mysqli $conexion, string $archivo): void
     } while (true);
 }
 
+/**
+ * Crea las bases de datos, importa su estructura e inicializa la instalación.
+ *
+ * La configuración se escribe fuera del directorio público y queda protegida al finalizar.
+ */
 function preparacionEjecutar(
     mysqli $conexion,
     string $tipo,

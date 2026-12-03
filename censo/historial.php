@@ -1,5 +1,6 @@
 <?php
 
+/** Prepara la tabla de copias históricas y elimina registros con más de cinco años. */
 function censoHistorialAsegurarTabla(mysqli $conexion): void
 {
     $sql = "CREATE TABLE IF NOT EXISTS CENSO_HISTORIAL (
@@ -51,6 +52,9 @@ function censoHistorialAsegurarTabla(mysqli $conexion): void
     }
 }
 
+/**
+ * Guarda una copia comprimida del censo solo cuando su contenido difiere de la última copia.
+ */
 function censoHistorialGuardar(
     mysqli $conexion,
     string $tipo,
@@ -121,6 +125,7 @@ function censoHistorialGuardar(
     }
 }
 
+/** Recupera la copia más reciente del censo registrada hasta el cierre de la fecha indicada. */
 function censoHistorialObtener(
     mysqli $conexion,
     string $tipo,
@@ -168,6 +173,7 @@ function censoHistorialObtener(
     ];
 }
 
+/** Devuelve la fecha de la primera copia guardada para el censo y la unidad. */
 function censoHistorialPrimero(mysqli $conexion, string $tipo, int $idCenso, int $idUnidad): ?string
 {
     $stmt = $conexion->prepare(
@@ -195,6 +201,7 @@ function censoHistorialPrimero(mysqli $conexion, string $tipo, int $idCenso, int
     return $tieneCaptura ? $fecha : null;
 }
 
+/** Comprueba el formato de fecha y que esta no sea posterior al día actual. */
 function censoHistorialFechaValida(?string $fecha): bool
 {
     if ($fecha === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $partes)) {
@@ -205,6 +212,7 @@ function censoHistorialFechaValida(?string $fecha): bool
         && $fecha <= date("Y-m-d");
 }
 
+/** Renderiza la consulta histórica y muestra la última copia disponible a la fecha solicitada. */
 function censoHistorialMostrar(
     mysqli $conexion,
     string $tipo,

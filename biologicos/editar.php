@@ -2,6 +2,10 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
+// La edición del catálogo está deshabilitada para no alterar las referencias históricas.
+http_response_code(403);
+exit("Los biológicos ya no se pueden editar.");
+
 // Obtener el ID del biológico
 $id_biologico = $_GET['id'];
 

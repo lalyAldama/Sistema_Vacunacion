@@ -1,4 +1,5 @@
 <?php
+/** Crea la tabla que contiene los criterios de asignación configurables para cada censo. */
 function censoAsegurarTablaConfiguracion(mysqli $conexion): void
 {
     $sql = "CREATE TABLE IF NOT EXISTS CENSO_CONFIGURACION (
@@ -26,12 +27,19 @@ function censoAsegurarTablaConfiguracion(mysqli $conexion): void
     }
 }
 
+/** Calcula la edad cumplida a partir de la fecha de nacimiento y la fecha actual. */
 function censoEdadEnAnios(string $fechaNacimiento): int
 {
     $nacimiento = new DateTimeImmutable($fechaNacimiento);
     return $nacimiento->diff(new DateTimeImmutable("today"))->y;
 }
 
+/**
+ * Selecciona el censo cuya regla coincide con edad y características del paciente.
+ *
+ * Si coinciden varias reglas, se prefiere la más específica; una coincidencia empatada
+ * se considera ambigua y genera un error en lugar de asignar un censo arbitrariamente.
+ */
 function censoDeterminarId(
     mysqli $conexion,
     string $fechaNacimiento,
@@ -167,6 +175,7 @@ function censoDeterminarId(
     return $mejores[0]["id_censo"];
 }
 
+/** Devuelve el formato del reporte que corresponde al rango de edades del censo. */
 function censoTipoFormato(mysqli $conexion, int $idCenso): string
 {
     censoAsegurarTablaConfiguracion($conexion);
@@ -191,14 +200,20 @@ function censoTipoFormato(mysqli $conexion, int $idCenso): string
     $stmt->close();
 
     if ($configuracion) {
-        return $configuracion["edad_maxima"] !== null
-            && (int)$configuracion["edad_maxima"] <= 19
-            ? "0-19"
-            : "adultos";
+        if (
+            $configuracion["edad_maxima"] === null
+            || (int)$configuracion["edad_maxima"] > 19
+        ) {
+            return "adultos";
+        }
+        return (int)$configuracion["edad_minima"] >= 10 ? "10-19" : "0-19";
     }
 
     if ($idCenso === 1) {
         return "0-19";
+    }
+    if ($idCenso === 2) {
+        return "10-19";
     }
     return "adultos";
 }

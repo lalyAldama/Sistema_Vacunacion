@@ -1,4 +1,5 @@
 <?php
+// Comprueba la importación de esquemas, su reimportación segura y el alcance por unidad.
 require_once __DIR__ . "/../config/conexion_unidad.php";
 require_once __DIR__ . "/../exportar_importar/esquemas_funciones.php";
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
@@ -47,12 +48,14 @@ $paquete = [
         "personal_salud" => null, "jornalero_agricola" => null]],
     "presentaciones" => []
 ];
+/** Verifica una condición de prueba y reporta el caso esperado si falla. */
 function verificar(bool $condicion, string $mensaje): void
 {
     if (!$condicion) {
         throw new RuntimeException($mensaje);
     }
 }
+/** Ejecuta una importación de esquema dentro de una transacción de prueba. */
 function importarPrueba(mysqli $conexion, array $paquete, int $unidad): int
 {
     $conexion->begin_transaction();
@@ -65,6 +68,7 @@ function importarPrueba(mysqli $conexion, array $paquete, int $unidad): int
         throw $e;
     }
 }
+/** Comprueba que un paquete inválido se rechace con el motivo esperado. */
 function rechazarPrueba(mysqli $conexion, array $paquete, string $mensaje): void
 {
     try {

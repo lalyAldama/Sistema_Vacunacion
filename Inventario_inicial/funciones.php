@@ -1,5 +1,6 @@
 <?php
 
+/** Prepara el registro de estado y fecha de corte del inventario inicial de cada unidad. */
 function inventarioInicialCrearCabecera(mysqli $conexion): void
 {
     if (!$conexion->query(
@@ -14,6 +15,7 @@ function inventarioInicialCrearCabecera(mysqli $conexion): void
     }
 }
 
+/** Prepara las tablas que guardan las existencias iniciales de biológicos y jeringas. */
 function inventarioInicialCrearDetalles(mysqli $conexion): void
 {
     inventarioInicialCrearCabecera($conexion);
@@ -40,6 +42,9 @@ function inventarioInicialCrearDetalles(mysqli $conexion): void
     }
 }
 
+/**
+ * Exige que el inventario inicial esté confirmado y que la fecha consultada sea posterior al corte.
+ */
 function inventarioInicialExigirConfirmado(mysqli $conexion, int $idUnidad, $fecha = null): void
 {
     $stmt = $conexion->prepare(

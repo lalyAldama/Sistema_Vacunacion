@@ -1,4 +1,5 @@
 <?php
+// Muestra los movimientos de desecho o donación de un lote durante el mes indicado.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -37,10 +38,19 @@ $inicio = $mes . "-01";
 $fin = date("Y-m-d", strtotime($inicio . " +1 month"));
 
 $sql = "SELECT mb.fecha_movimiento, mb.cantidad_frascos,
-               mb.cantidad_dosis, mb.observaciones,
+               mb.cantidad_dosis,
+               CASE
+                   WHEN mb.id_unidad_receptora IS NULL AND mb.observaciones LIKE 'Unidad receptora: %'
+                   THEN SUBSTRING(mb.observaciones, LOCATE(CHAR(10), mb.observaciones) + 1)
+                   ELSE mb.observaciones
+               END AS observaciones,
                l.numero_lote, l.fecha_caducidad,
                b.nombre_biologico, p.nombre_presentacion,
-               u.nombre_unidad AS unidad_receptora
+               CASE
+                   WHEN mb.id_unidad_receptora IS NULL AND mb.observaciones LIKE 'Unidad receptora: %'
+                   THEN TRIM(SUBSTRING_INDEX(SUBSTRING(mb.observaciones, 19), CHAR(10), 1))
+                   ELSE u.nombre_unidad
+               END AS unidad_receptora
         FROM MOVIMIENTO_BIOLOGICO mb
         INNER JOIN LOTE l ON l.id_lote = mb.id_lote
         INNER JOIN PRESENTACION p ON p.id_presentacion = l.id_presentacion

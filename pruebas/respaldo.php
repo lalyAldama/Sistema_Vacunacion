@@ -1,4 +1,5 @@
 <?php
+// Comprueba los roles autorizados y la generación del respaldo de base de datos.
 if (PHP_SAPI !== "cli") {
     exit(2);
 }
@@ -6,6 +7,7 @@ require_once __DIR__ . "/../config/conexion_unidad.php";
 require_once __DIR__ . "/../exportar_importar/respaldo_funciones.php";
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
+/** Lanza un error de prueba cuando el resultado del respaldo no coincide con lo esperado. */
 function verificarRespaldo(bool $condicion, string $mensaje): void
 {
     if (!$condicion) {

@@ -1,5 +1,6 @@
 <?php
 
+/** Devuelve la ruta externa donde se guarda la configuración de esta instalación. */
 function conexionRutaConfiguracion(): string
 {
     $raizAplicacion = realpath(dirname(__DIR__));
@@ -10,6 +11,7 @@ function conexionRutaConfiguracion(): string
         . "vacunacion-" . hash("sha256", $raizAplicacion) . ".php";
 }
 
+/** Lee y valida las credenciales guardadas por el instalador. */
 function conexionDatosInstalacion(): array
 {
     $ruta = conexionRutaConfiguracion();

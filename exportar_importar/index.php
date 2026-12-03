@@ -1,4 +1,5 @@
 <?php
+// Presenta las acciones de exportación o conduce a la importación según el rol autenticado.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {
@@ -6,11 +7,11 @@ if (!isset($_SESSION["id_usuario"])) {
     exit();
 }
 
-if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad", "Supervisor"], true)) {
+if (!in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad", "Supervisor", "Administrador"], true)) {
     http_response_code(403);
-    exit("Esta función está disponible para personal de unidad y supervisores.");
+    exit("Esta función está disponible para personal de unidad, supervisores y administradores.");
 }
-if (($_SESSION["nombre_rol"] ?? "") === "Supervisor") {
+if (in_array($_SESSION["nombre_rol"] ?? "", ["Supervisor", "Administrador"], true)) {
     header("Location: importar.php");
     exit();
 }

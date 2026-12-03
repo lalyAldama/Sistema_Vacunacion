@@ -1,4 +1,5 @@
 <?php
+// Exporta desde las bases de trabajo la estructura inicial y catálogos que usa el instalador.
 if (PHP_SAPI !== "cli") {
     exit("Esta herramienta solo se ejecuta desde la consola.\n");
 }

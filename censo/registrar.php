@@ -9,8 +9,8 @@ require_once "../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
 unidadExigirPersonalDeUnidad();
 $contextoUnidad = unidadObtenerContexto($conexion);
+// censo.php valida y guarda los datos del formulario dentro de una transacción.
 ?>
-
 
 <!DOCTYPE html>
 <html lang="es">

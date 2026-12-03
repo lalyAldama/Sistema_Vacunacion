@@ -1,3 +1,4 @@
+/* Presentación común de informes en pantalla; oculta el encabezado decorativo al imprimir. */
 :root {
     --tema-azul: #347F91;
     --tema-azul-oscuro: #285F70;

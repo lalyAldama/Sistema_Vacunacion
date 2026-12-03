@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
+// Muestra el catálogo de biológicos y sus presentaciones; los registros se conservan como referencia histórica.
 $sql = "SELECT 
             b.id_biologico,
             b.nombre_biologico,
@@ -34,7 +35,7 @@ $resultado = $conexion->query($sql);
             <div class="gestion-encabezado-texto">
                 <span class="gestion-etiqueta">ADMINISTRACIÓN</span>
                 <h1>Gestión de biológicos</h1>
-                <p>Administra los biológicos y sus presentaciones.</p>
+                <p>Consulta los biológicos y agrega nuevos biológicos o presentaciones. Los existentes no se pueden editar ni eliminar.</p>
             </div>
         </header>
 
@@ -52,7 +53,6 @@ $resultado = $conexion->query($sql);
                 <th>Presentación</th>
                 <th>Dosis por frasco</th>
                 <th>ML por dosis</th>
-                <th>Acciones</th>
             </tr>
         </thead>
 
@@ -96,31 +96,6 @@ $resultado = $conexion->query($sql);
                         ?>
                     </td>
 
-                    <td>
-
-                        <!-- Editar biológico -->
-                        <div class="gestion-tabla-acciones">
-                        <a class="btn" href="editar.php?id=<?php echo (int)$biologico['id_biologico']; ?>">
-                            Editar biológico
-                        </a>
-
-                        <a class="btn btn-peligro" href="eliminar.php?id=<?php echo (int)$biologico['id_biologico']; ?>"
-                           onclick="return confirm('¿Seguro que quieres eliminar este biológico?');">
-                            Eliminar biológico
-                        </a>
-
-                        <?php if ($biologico['id_presentacion'] !== null) { ?>
-                            <a class="btn" href="editar_presentacion.php?id=<?php echo (int)$biologico['id_presentacion']; ?>">
-                                Editar presentación
-                            </a>
-                            <a class="btn btn-peligro" href="eliminar_presentacion.php?id=<?php echo (int)$biologico['id_presentacion']; ?>"
-                               onclick="return confirm('¿Seguro que quieres eliminar esta presentación?');">
-                                Eliminar presentación
-                            </a>
-                        <?php } ?>
-                        </div>
-
-                    </td>
 
                 </tr>
 

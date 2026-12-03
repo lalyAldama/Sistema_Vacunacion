@@ -2,8 +2,7 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
-
-// Obtener los biológicos
+// Carga el catálogo para asociar la nueva presentación con un biológico existente.
 $sql_biologicos = "SELECT id_biologico, nombre_biologico
                    FROM BIOLOGICO
                    ORDER BY nombre_biologico";
@@ -11,7 +10,7 @@ $sql_biologicos = "SELECT id_biologico, nombre_biologico
 $biologicos = $conexion->query($sql_biologicos);
 
 
-// Guardar nueva presentación
+// Procesa el alta de la presentación y sus datos de contenido.
 if (isset($_POST['guardar'])) {
 
     $id_biologico = $_POST['id_biologico'];

@@ -1,5 +1,6 @@
 <?php
 
+// Abre la conexión central. Algunos flujos permiten que no esté disponible y revisan el resultado después.
 $servidor = "localhost";
 $usuario = "root";
 $contrasena = "123456789";

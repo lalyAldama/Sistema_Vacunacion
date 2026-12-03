@@ -1,4 +1,5 @@
 <?php
+// Ejecuta escenarios aislados de alta, edición, activación y permisos de las cuentas de unidad.
 if (isset($argv[1])) {
     $_SERVER["REQUEST_METHOD"] = "GET";
     $_SERVER["SCRIPT_NAME"] = "/usuarios/editar_enfermero.php";
@@ -64,6 +65,7 @@ if (isset($argv[1])) {
     exit;
 }
 
+/** Detiene el caso de prueba cuando una condición esperada no se cumple. */
 function verificarEnfermeros(bool $condicion, string $mensaje): void
 {
     if (!$condicion) {

@@ -1,10 +1,13 @@
 <?php
+require_once __DIR__ . "/../paloteo/ajustes_lotes.php";
 
+/** Interrumpe la importación con un error que puede presentarse al usuario. */
 function importacionLanzarError(string $mensaje): void
 {
     throw new RuntimeException($mensaje);
 }
 
+/** Prepara, vincula parámetros y ejecuta una consulta usada durante la importación. */
 function importacionConsultar(mysqli $conexion, string $sql, string $types = "", array $values = []): mysqli_stmt
 {
     $stmt = $conexion->prepare($sql);
@@ -33,6 +36,7 @@ function importacionConsultar(mysqli $conexion, string $sql, string $types = "",
     return $stmt;
 }
 
+/** Descifra, descomprime y convierte a arreglo el contenido autenticado del sobre. */
 function importacionDescifrarSobre(
     array $sobre,
     string $contrasena,
@@ -91,6 +95,7 @@ function importacionDescifrarSobre(
     return $paquete;
 }
 
+/** Valida el formato cifrado y la estructura de datos del paquete de una unidad. */
 function importacionValidarPaquete(array $sobre, string $contrasena): array
 {
     if (
@@ -237,6 +242,7 @@ function importacionValidarPaquete(array $sobre, string $contrasena): array
     return $paquete;
 }
 
+/** Busca una unidad por nombre y exige que exista una sola coincidencia. */
 function importacionBuscarUnidadPorNombre(mysqli $conexion, string $nombre): array
 {
     if (trim($nombre) === "") {
@@ -265,6 +271,11 @@ function importacionBuscarUnidadPorNombre(mysqli $conexion, string $nombre): arr
     return $unidadDestino;
 }
 
+/**
+ * Resuelve la unidad destino y verifica la identidad de la instalación de origen.
+ *
+ * El contexto resultante se usa para consultar y guardar el mapa de IDs importados.
+ */
 function importacionObtenerUnidad(mysqli $conexion, int $idUnidadOrigen, string $uuid, string $nombreUnidadOrigen): array
 {
     $unidadDestino = importacionBuscarUnidadPorNombre($conexion, $nombreUnidadOrigen);
@@ -315,6 +326,7 @@ function importacionObtenerUnidad(mysqli $conexion, int $idUnidadOrigen, string 
     ];
 }
 
+/** Busca el ID destino previamente asignado a un registro de la instalación de origen. */
 function importacionBuscarMapa(mysqli $conexion, array $contexto, string $tabla, string $idOrigen): ?string
 {
     $stmt = importacionConsultar(
@@ -331,6 +343,7 @@ function importacionBuscarMapa(mysqli $conexion, array $contexto, string $tabla,
     return $fila ? (string)$fila["id_registro_destino"] : null;
 }
 
+/** Guarda o actualiza la correspondencia entre un ID de origen y su ID en la base central. */
 function importacionGuardarMapa(
     mysqli $conexion,
     array $contexto,
@@ -354,6 +367,7 @@ function importacionGuardarMapa(
     $stmt->close();
 }
 
+/** Valida catálogos del paquete e inserta los registros faltantes sin reemplazar diferencias. */
 function importacionValidarCatalogo(mysqli $conexion, array $paquete): void
 {
     $especificacion = [
@@ -416,6 +430,7 @@ function importacionValidarCatalogo(mysqli $conexion, array $paquete): void
     }
 }
 
+/** Valida presentaciones exportadas y agrega las que aún no existen en la base central. */
 function importacionValidarPresentaciones(mysqli $conexion, array $paquete): void
 {
     $columnas = [
@@ -459,6 +474,7 @@ function importacionValidarPresentaciones(mysqli $conexion, array $paquete): voi
     }
 }
 
+/** Asegura que los catálogos globales y las unidades referenciadas sean compatibles con el paquete. */
 function importacionAsegurarCatalogosGlobales(mysqli $conexion, array $paquete): void
 {
     importacionValidarCatalogo($conexion, $paquete);
@@ -484,6 +500,7 @@ function importacionAsegurarCatalogosGlobales(mysqli $conexion, array $paquete):
     }
 }
 
+/** Traduce el ID de una unidad del paquete al ID correspondiente en la sede central. */
 function importacionMapaUnidad(mysqli $conexion, array $paquete, array $contexto, $idUnidadPaquete): int
 {
     if ((int)$idUnidadPaquete === $contexto["id_origen"]) {
@@ -501,6 +518,7 @@ function importacionMapaUnidad(mysqli $conexion, array $paquete, array $contexto
     importacionLanzarError("El paquete referencia una unidad que no se pudo resolver.");
 }
 
+/** Resuelve la relación obligatoria de un registro mediante el mapa de IDs importados. */
 function importacionObtenerIdRelacionado(
     mysqli $conexion,
     array $contexto,
@@ -519,6 +537,18 @@ function importacionObtenerIdRelacionado(
     return $id;
 }
 
+/** Resuelve el lote de una aplicación y conserva null cuando la aplicación no tiene lote. */
+function importacionObtenerLoteAplicacion(mysqli $conexion, array $contexto, array $fila): ?string
+{
+    if (!array_key_exists("id_lote", $fila)) {
+        importacionLanzarError("El paquete contiene una aplicación sin información de lote.");
+    }
+    return $fila["id_lote"] === null
+        ? null
+        : importacionObtenerIdRelacionado($conexion, $contexto, "LOTE", $fila["id_lote"]);
+}
+
+/** Inserta o actualiza una entidad importada y conserva su correspondencia de IDs. */
 function importacionGuardarEntidad(
     mysqli $conexion,
     array $contexto,
@@ -573,6 +603,7 @@ function importacionGuardarEntidad(
     return $idDestino;
 }
 
+/** Importa los datos de la unidad, remapea sus relaciones y devuelve un resumen por tabla. */
 function importacionEjecutar(
     mysqli $conexion,
     array $paquete,
@@ -869,7 +900,7 @@ function importacionEjecutar(
         }
         $idDestino = importacionBuscarMapa($conexion, $contexto, "APLICACION_VACUNA", $idOrigen);
         $idPaciente = importacionObtenerIdRelacionado($conexion, $contexto, "PACIENTE", $fila["id_paciente"] ?? null);
-        $idLote = importacionObtenerIdRelacionado($conexion, $contexto, "LOTE", $fila["id_lote"] ?? null);
+        $idLote = importacionObtenerLoteAplicacion($conexion, $contexto, $fila);
         $columnas = [
             "id_paciente", "id_esquema_biologico_dosis", "id_lote", "id_unidad",
             "id_biologico_indicado", "fecha_aplicacion", "clasificacion_vph",
@@ -1041,9 +1072,19 @@ function importacionEjecutar(
                 $pk = "id_aplicacion_vph_anonima";
             } else {
                 $columnas = ["id_unidad", "anio", "mes", "datos_json", "id_usuario", "actualizado_en"];
+                $datosJsonPaloteo = $fila["datos_json"] ?? null;
+                if ($tabla === "PALOTEO_GENERAL" && is_string($datosJsonPaloteo)) {
+                    $datosJsonPaloteo = paloteoConvertirLotesJson(
+                        $datosJsonPaloteo,
+                        static function (int $idLoteOrigen) use ($conexion, $contexto): ?int {
+                            $idDestinoLote = importacionBuscarMapa($conexion, $contexto, "LOTE", (string)$idLoteOrigen);
+                            return $idDestinoLote === null ? null : (int)$idDestinoLote;
+                        }
+                    );
+                }
                 $valores = [
                     $contexto["id_destino"], $fila["anio"] ?? null, $fila["mes"] ?? null,
-                    $fila["datos_json"] ?? null, $idUsuarioCentral, $fila["actualizado_en"] ?? null
+                    $datosJsonPaloteo, $idUsuarioCentral, $fila["actualizado_en"] ?? null
                 ];
                 $pk = "id_paloteo";
             }

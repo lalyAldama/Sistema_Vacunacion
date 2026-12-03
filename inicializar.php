@@ -1,4 +1,5 @@
 <?php
+// Inicializa una base local o central después de validar la autorización de un solo uso.
 if (!in_array($_SERVER["REMOTE_ADDR"] ?? "", ["127.0.0.1", "::1"], true)) {
     http_response_code(403);
     exit("La inicialización solo está disponible desde la computadora del servidor.");

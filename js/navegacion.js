@@ -1,4 +1,5 @@
 (function () {
+    // Impide volver a una pantalla interna usando el historial del navegador.
     var script = document.currentScript;
     var menuUrl = script ? script.getAttribute("data-menu-url") : "";
 

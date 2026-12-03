@@ -19,21 +19,48 @@ $busqueda= "";
 $stmt = null;
 
 if(isset($_GET["buscar"])) {
+    if (!is_string($_GET["buscar"])) {
+        http_response_code(400);
+        exit("El texto de búsqueda no es válido.");
+    }
     $busqueda = trim($_GET["buscar"]);
 
     if($busqueda !== ""){
-        $termino = "%" . $busqueda . "%";
+        $palabras = preg_split('/\s+/u', $busqueda, -1, PREG_SPLIT_NO_EMPTY);
+        if ($palabras === false || count($palabras) === 0) {
+            http_response_code(400);
+            exit("El texto de búsqueda no es válido.");
+        }
+
+        $condiciones = [];
+        $parametros = [$idUnidad];
+        foreach ($palabras as $palabra) {
+            $condiciones[] = "(p.ap_pat LIKE ? OR p.ap_mat LIKE ? OR p.nombres LIKE ? OR p.curp LIKE ?)";
+            $termino = "%" . $palabra . "%";
+            array_push($parametros, $termino, $termino, $termino, $termino);
+        }
 
         $sql = "SELECT DISTINCT p.id_paciente, p.ap_pat, p.ap_mat, p.nombres, p.fecha_nacimiento, p.curp
                 FROM PACIENTE p
                 INNER JOIN PACIENTE_CENSO pc ON pc.id_paciente = p.id_paciente
                 WHERE pc.id_unidad = ?
-                  AND (p.ap_pat LIKE ? OR p.ap_mat LIKE ? OR p.nombres LIKE ? OR p.curp LIKE ?)
+                  AND " . implode(" AND ", $condiciones) . "
                 ORDER BY  ap_pat, ap_mat, nombres";
         $stmt = $conexion->prepare($sql);
+        if (!$stmt) {
+            http_response_code(500);
+            exit("No se pudo preparar la búsqueda: " . $conexion->error);
+        }
 
-        $stmt->bind_param("issss", $idUnidad, $termino, $termino, $termino, $termino);
-        $stmt->execute();
+        $tipos = "i" . str_repeat("s", count($parametros) - 1);
+        if (!$stmt->bind_param($tipos, ...$parametros)) {
+            http_response_code(500);
+            exit("No se pudieron preparar los términos de búsqueda: " . $stmt->error);
+        }
+        if (!$stmt->execute()) {
+            http_response_code(500);
+            exit("No se pudo realizar la búsqueda: " . $stmt->error);
+        }
         $resultados = $stmt->get_result();
     }
 }
@@ -326,6 +353,7 @@ if ($consultarAplicaciones) {
         <script>
             const biologico = document.getElementById("biologico");
             const lote = document.getElementById("lote");
+            // Mantiene las opciones de lote limitadas al biológico seleccionado.
             function filtrarLotes() {
                 Array.from(lote.options).forEach(function (opcion) {
                     if (opcion.value === "") return;

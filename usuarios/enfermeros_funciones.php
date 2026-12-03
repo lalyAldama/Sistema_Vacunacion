@@ -1,5 +1,6 @@
 <?php
 
+/** Crea la tabla que registra las cuentas del personal de unidad desactivadas. */
 function enfermerosAsegurarTabla(mysqli $conexion): void
 {
     $sql = "CREATE TABLE IF NOT EXISTS USUARIO_DESACTIVADO (
@@ -13,6 +14,9 @@ function enfermerosAsegurarTabla(mysqli $conexion): void
     }
 }
 
+/**
+ * Comprueba que la cuenta exista, tenga el rol indicado y no esté desactivada.
+ */
 function enfermerosCuentaActiva(mysqli $conexion, int $idUsuario, string $rol = "Personal de unidad"): bool
 {
     if (!in_array($rol, ["Personal de unidad", "Administrador_unidad"], true)) {

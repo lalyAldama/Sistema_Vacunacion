@@ -17,7 +17,11 @@ $contextoUnidad = unidadObtenerContexto($conexion);
 $idUnidad = $contextoUnidad["id_unidad"];
 require_once __DIR__ . "/../Inventario_inicial/funciones.php";
 inventarioInicialCrearDetalles($conexion);
-inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_aplicacion"] ?? null);
+require_once __DIR__ . "/antecedentes_funciones.php";
+asegurarLoteOpcionalAntecedentes($conexion);
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["id_lote"] ?? "") !== "solo_registro") {
+    inventarioInicialExigirConfirmado($conexion, $idUnidad, $_POST["fecha_aplicacion"] ?? null);
+}
 unidadAsegurarUnidadEnPacienteCenso($conexion);
 require_once __DIR__ . "/funciones_vph.php";
 asegurarEsquemaVph($conexion);
@@ -26,6 +30,7 @@ asegurarClasificacionSr($conexion);
 asegurarClasificacionVaricelaHepatitisA($conexion);
 asegurarClasificacionDpt($conexion);
 
+// Este flujo valida el paciente, el esquema y el lote antes de guardar una aplicación vacunal.
 // =========================================================
 // VERIFICAR PACIENTE
 // =========================================================
@@ -37,6 +42,11 @@ if(!isset($_GET["id"]) || empty($_GET["id"])) {
 
 $id_paciente = $_GET["id"];
 
+$errorAplicacion = ($_GET["error"] ?? "") === "dosis_duplicada"
+    ? "Esta dosis de la vacuna ya ha sido aplicada a este paciente."
+    : "";
+
+/** Normaliza nombres para comparar biológicos sin depender de acentos o separadores. */
 function normalizarNombreBiologico($nombre)
 {
     $nombre = mb_strtoupper(trim((string)$nombre), "UTF-8");
@@ -53,6 +63,7 @@ function normalizarNombreBiologico($nombre)
     return preg_replace('/[^A-Z0-9]+/', '', $nombre);
 }
 
+/** Resuelve un alias solo cuando coincide con un único biológico del catálogo. */
 function buscarIdBiologicoPorAlias($biologicos, $aliases)
 {
     $aliasesNormalizados = array_map("normalizarNombreBiologico", $aliases);
@@ -73,6 +84,7 @@ function buscarIdBiologicoPorAlias($biologicos, $aliases)
         : null;
 }
 
+/** Devuelve la edad cumplida en días, o null si la fecha de nacimiento no es válida. */
 function edadActualEnDias($fechaNacimiento)
 {
     try {
@@ -146,23 +158,18 @@ $stmtPaciente->close();
 
 $sqlVacunas = "SELECT DISTINCT
                     b.id_biologico,
-                    b.nombre_biologico
+                    b.nombre_biologico,
+                    eb.id_esquema
                FROM ESQUEMA_BIOLOGICO eb
                INNER JOIN BIOLOGICO b
                     ON eb.id_biologico = b.id_biologico
-               WHERE eb.id_esquema = ?
                ORDER BY b.nombre_biologico";
 
-$stmtVacunas = $conexion->prepare($sqlVacunas);
-
-if(!$stmtVacunas) {
+$resultadoVacunas = $conexion->query($sqlVacunas);
+if (!$resultadoVacunas) {
     die("Error al preparar consulta de vacunas: " . $conexion->error);
 }
-
-$stmtVacunas->bind_param("i", $paciente["id_esquema"]);
-$stmtVacunas->execute();
-
-$resultadoVacunas = $stmtVacunas->get_result();
+$vacunasArray = $resultadoVacunas->fetch_all(MYSQLI_ASSOC);
 
 
 // =========================================================
@@ -173,6 +180,7 @@ $sqlDosis = "SELECT
                 ebd.id_esquema_biologico_dosis,
                 eb.id_esquema,
                 eb.id_biologico,
+                e.nombre_esquema,
                 d.id_dosis,
                 d.nombre_dosis
              FROM ESQUEMA_BIOLOGICO_DOSIS ebd
@@ -180,19 +188,13 @@ $sqlDosis = "SELECT
                   ON ebd.id_esquema_biologico = eb.id_esquema_biologico
              INNER JOIN DOSIS d
                   ON ebd.id_dosis = d.id_dosis
-             WHERE eb.id_esquema = ?
+             INNER JOIN ESQUEMA e ON e.id_esquema = eb.id_esquema
              ORDER BY eb.id_biologico, ebd.id_esquema_biologico_dosis";
 
-$stmtDosis = $conexion->prepare($sqlDosis);
-
-if(!$stmtDosis) {
+$resultadoDosis = $conexion->query($sqlDosis);
+if (!$resultadoDosis) {
     die("Error al preparar consulta de dosis: " . $conexion->error);
 }
-
-$stmtDosis->bind_param("i", $paciente["id_esquema"]);
-$stmtDosis->execute();
-
-$resultadoDosis = $stmtDosis->get_result();
 
 
 // =========================================================
@@ -314,6 +316,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     $id_biologico = $_POST["id_biologico"] ?? "";
     $id_esquema_biologico_dosis = $_POST["id_esquema_biologico_dosis"] ?? "";
     $id_lote = $_POST["id_lote"] ?? "";
+    $soloRegistro = $id_lote === "solo_registro";
     $fecha_aplicacion = $_POST["fecha_aplicacion"] ?? "";
     $clasificacionVph = is_string($_POST["clasificacion_vph"] ?? null)
         ? $_POST["clasificacion_vph"]
@@ -368,6 +371,9 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     if (!$fechaDosisCero || $fechaDosisCero->format("Y-m-d") !== $fecha_aplicacion) {
         die("La fecha de aplicación no es válida.");
     }
+    if ($soloRegistro && ($fecha_aplicacion < $paciente["fecha_nacimiento"] || $fecha_aplicacion > date("Y-m-d"))) {
+        die("La fecha del antecedente debe estar entre el nacimiento y el día de hoy.");
+    }
     $puedeSerDosisCero = $idSrp !== null
         && (int)$id_biologico === $idSrp
         && $fecha_aplicacion >= $rangoDosisCero["inicio"]
@@ -380,7 +386,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     $dosis_cero = $puedeSerDosisCero ? (int)$dosis_cero : 0;
 
-    $preguntarReemplazo = in_array((int)$id_biologico, $biologicosConPreguntaReemplazo, true);
+    $preguntarReemplazo = !$soloRegistro && in_array((int)$id_biologico, $biologicosConPreguntaReemplazo, true);
     if ($preguntarReemplazo && !in_array($reemplazo, ["0", "1"], true)) {
         die("Indique si habrá reemplazo de biológico.");
     }
@@ -388,7 +394,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         die("El reemplazo solo está disponible para hexavalente y Tdpa.");
     }
 
-    if ($idVph !== null && (int)$id_biologico === $idVph) {
+    if (!$soloRegistro && $idVph !== null && (int)$id_biologico === $idVph) {
         if (!array_key_exists($clasificacionVph, $categoriasVph)) {
             die("Seleccione el grupo de población correspondiente para la aplicación de VPH.");
         }
@@ -400,14 +406,16 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     } elseif (!in_array($clasificacionHepatitisB, ["sin_antecedente", "riesgo"], true)) {
         $clasificacionHepatitisB = null;
     }
-    if ($idSr !== null && (int)$id_biologico === $idSr) {
+    if (!$soloRegistro && $idSr !== null && (int)$id_biologico === $idSr) {
         if (!in_array($clasificacionSr, ["personal_educativo", "otro"], true)) {
             die("Indica si la persona pertenece al personal educativo para la aplicación de SR.");
         }
     } else {
         $clasificacionSr = null;
     }
-    if ($idVaricela !== null && (int)$id_biologico === $idVaricela) {
+    if ($soloRegistro) {
+        $clasificacionVaricelaHepatitisA = null;
+    } elseif ($idVaricela !== null && (int)$id_biologico === $idVaricela) {
         $clasificacionVaricelaHepatitisA = $rezagoVaricela === "1" ? "rezago" : "rutina";
     } elseif ($idHepatitisA !== null && (int)$id_biologico === $idHepatitisA) {
         if ($clasificacionVaricelaHepatitisA === "") {
@@ -475,7 +483,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
                         ON ebd.id_esquema_biologico = eb.id_esquema_biologico
                    INNER JOIN DOSIS d ON d.id_dosis = ebd.id_dosis
                    WHERE ebd.id_esquema_biologico_dosis = ?
-                   AND eb.id_esquema = ?
+                   " . ($soloRegistro ? "" : "AND eb.id_esquema = ?") . "
                    AND eb.id_biologico = ?";
 
     $stmtValidar = $conexion->prepare($sqlValidar);
@@ -484,12 +492,11 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         die("Error al validar vacuna: " . $conexion->error);
     }
 
-    $stmtValidar->bind_param(
-        "iii",
-        $id_esquema_biologico_dosis,
-        $paciente["id_esquema"],
-        $id_biologico
-    );
+    if ($soloRegistro) {
+        $stmtValidar->bind_param("ii", $id_esquema_biologico_dosis, $id_biologico);
+    } else {
+        $stmtValidar->bind_param("iii", $id_esquema_biologico_dosis, $paciente["id_esquema"], $id_biologico);
+    }
 
     $stmtValidar->execute();
 
@@ -502,13 +509,14 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     $dosisValidada = $resultadoValidar->fetch_assoc();
     $stmtValidar->close();
     if (
-        $idVph !== null
+        !$soloRegistro
+        && $idVph !== null
         && (int)$id_biologico === $idVph
         && obtenerRenglonVph($clasificacionVph, $dosisValidada["nombre_dosis"]) === null
     ) {
         die("La dosis seleccionada no corresponde al grupo de población VPH.");
     }
-    if ($idHepatitisB !== null && (int)$id_biologico === $idHepatitisB) {
+    if (!$soloRegistro && $idHepatitisB !== null && (int)$id_biologico === $idHepatitisB) {
         $esDosisPrimeraSegunda = obtenerRenglonHepatitisB(
             "riesgo",
             $dosisValidada["nombre_dosis"]
@@ -553,7 +561,8 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
     if (
-        $idVph !== null
+        !$soloRegistro
+        && $idVph !== null
         && (int)$id_biologico === $idVph
         && in_array($clasificacionVph, [
             "rezagados",
@@ -677,7 +686,8 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     // VALIDAR QUE EL LOTE CORRESPONDA A LA VACUNA
     // =====================================================
 
-    $sqlValidarLote = "SELECT
+    if (!$soloRegistro) {
+        $sqlValidarLote = "SELECT
                             l.id_lote,
                             p.nombre_presentacion
                        FROM LOTE l
@@ -686,38 +696,32 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
                        WHERE l.id_lote = ?
                        AND p.id_biologico = ?";
 
-    $stmtValidarLote = $conexion->prepare($sqlValidarLote);
+        $stmtValidarLote = $conexion->prepare($sqlValidarLote);
 
-    if(!$stmtValidarLote) {
-        die("Error al validar lote: " . $conexion->error);
-    }
-
-    $stmtValidarLote->bind_param(
-        "ii",
-        $id_lote,
-        $idBiologicoLote
-    );
-
-    $stmtValidarLote->execute();
-
-    $resultadoValidarLote = $stmtValidarLote->get_result();
-
-    if($resultadoValidarLote->num_rows === 0) {
-        die("El lote seleccionado no corresponde al biológico elegido para la aplicación.");
-    }
-
-    $loteValidado = $resultadoValidarLote->fetch_assoc();
-    $stmtValidarLote->close();
-
-    if ($idVph !== null && $idBiologicoLote === $idVph) {
-        $existenciaVph = obtenerExistenciaVph(
-            $conexion,
-            (int)$id_lote,
-            $idUnidad
-        );
-        if (!$existenciaVph || (float)$existenciaVph["disponible"] <= 0) {
-            die("El lote VPH seleccionado ya no tiene existencias para esta unidad.");
+        if(!$stmtValidarLote) {
+            die("Error al validar lote: " . $conexion->error);
         }
+
+        $stmtValidarLote->bind_param("ii", $id_lote, $idBiologicoLote);
+
+        $stmtValidarLote->execute();
+
+        $resultadoValidarLote = $stmtValidarLote->get_result();
+
+        if($resultadoValidarLote->num_rows === 0) {
+            die("El lote seleccionado no corresponde al biológico elegido para la aplicación.");
+        }
+
+        $stmtValidarLote->close();
+
+        if ($idVph !== null && $idBiologicoLote === $idVph) {
+            $existenciaVph = obtenerExistenciaVph($conexion, (int)$id_lote, $idUnidad);
+            if (!$existenciaVph || (float)$existenciaVph["disponible"] <= 0) {
+                die("El lote VPH seleccionado ya no tiene existencias para esta unidad.");
+            }
+        }
+    } else {
+        $id_lote = null;
     }
 
 
@@ -758,7 +762,8 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     $stmtVerificarDuplicado->close();
 
     if($filaVerificacion["cantidad"] > 0) {
-        die("Esta dosis de la vacuna ya ha sido aplicada a este paciente.");
+        header("Location: registrar_vacuna.php?id=" . rawurlencode((string)$id_paciente) . "&error=dosis_duplicada");
+        exit();
     }
 
     // =====================================================
@@ -839,6 +844,12 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
 <body>
 
 <main class="pagina-vacunacion">
+    <?php if ($errorAplicacion !== ""): ?>
+        <div class="alerta alerta-error" role="alert">
+            <?php echo htmlspecialchars($errorAplicacion, ENT_QUOTES, "UTF-8"); ?>
+        </div>
+    <?php endif; ?>
+
     <header class="encabezado-vacunacion">
         <span class="etiqueta-vacunacion">REGISTRO DE SALUD</span>
         <h1>Registrar aplicación de vacuna</h1>
@@ -884,15 +895,18 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
         </div>
 
         <form method="POST" class="formulario-vacunacion">
+            <div class="campo-vacuna campo-vacuna--ancho">
+                <label for="tipo-registro">Tipo de registro</label>
+                <select id="tipo-registro">
+                    <option value="aplicacion">Aplicación con lote</option>
+                    <option value="antecedente">Antecedente (solo registro)</option>
+                </select>
+                <p>Los antecedentes no descuentan inventario ni se incluyen en reportes.</p>
+            </div>
             <div class="campo-vacuna campo-vacuna--destacado">
                 <label for="vacuna">Vacuna</label>
                 <select name="id_biologico" id="vacuna" required>
                     <option value="">SELECCIONE UNA VACUNA</option>
-                    <?php while($vacuna = $resultadoVacunas->fetch_assoc()): ?>
-                        <option value="<?php echo $vacuna["id_biologico"]; ?>">
-                            <?php echo htmlspecialchars($vacuna["nombre_biologico"]); ?>
-                        </option>
-                    <?php endwhile; ?>
                 </select>
             </div>
 
@@ -1044,6 +1058,11 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
     const edadPacienteEnDias = <?php
         echo json_encode($edadDiasPaciente, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     ?>;
+    const idEsquemaActual = <?php echo (int)$paciente["id_esquema"]; ?>;
+    const fechaActual = <?php echo json_encode(date("Y-m-d")); ?>;
+    const vacunasDisponibles = <?php
+        echo json_encode($vacunasArray, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    ?>;
 
     const datosDosis = <?php
         $dosisArray = [];
@@ -1052,6 +1071,8 @@ if($_SERVER["REQUEST_METHOD"] == "POST") {
             $dosisArray[] = [
                 "id_esquema_biologico_dosis" => $dosis["id_esquema_biologico_dosis"],
                 "id_biologico" => $dosis["id_biologico"],
+                "id_esquema" => $dosis["id_esquema"],
+                "nombre_esquema" => $dosis["nombre_esquema"],
                 "id_dosis" => $dosis["id_dosis"],
                 "nombre_dosis" => $dosis["nombre_dosis"]
             ];

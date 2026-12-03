@@ -10,6 +10,7 @@ require_once "../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
 require_once __DIR__ . "/configuracion.php";
 
+// Este endpoint guarda al paciente y sus relaciones en una sola transacción.
 if($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: registrar.php");
     exit();

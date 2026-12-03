@@ -1,4 +1,5 @@
 <?php
+// Simula el alta de personal de unidad y comprueba la validación ante fallos de conexión.
 if (extension_loaded("mysqli")) {
     throw new RuntimeException("Esta prueba debe ejecutarse con PHP -n, sin mysqli.");
 }

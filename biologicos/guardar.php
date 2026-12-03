@@ -2,7 +2,7 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
-//Nuevo biologico
+// Procesa el alta del biológico y vuelve al catálogo cuando se guarda correctamente.
 
 if(isset($_POST['guardar'])) {
     $nombre_biologico= $_POST['nombre_biologico'];

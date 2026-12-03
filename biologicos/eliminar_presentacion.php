@@ -2,6 +2,10 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
+// La eliminación está deshabilitada para conservar las referencias de las presentaciones existentes.
+http_response_code(403);
+exit("Las presentaciones ya no se pueden eliminar. Crea una nueva si necesitas otra.");
+
 // Obtener el ID de la presentación
 $id_presentacion = $_GET['id'];
 

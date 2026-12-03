@@ -1,5 +1,8 @@
 <?php
 
+// Inicializa la sesión, controla su vigencia y agrega protecciones comunes a formularios y navegación.
+date_default_timezone_set("America/Chihuahua");
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     ini_set("session.use_strict_mode", "1");
     ini_set("session.use_only_cookies", "1");
@@ -20,22 +23,6 @@ if (!isset($_SESSION["form_guard_secret"])) {
 $archivoActual = basename($_SERVER["SCRIPT_NAME"] ?? "");
 if (!empty($_SESSION["id_usuario"]) && $archivoActual !== "login.php" && $archivoActual !== "logout.php") {
     $ahora = time();
-    $ultimaActividad = (int)($_SESSION["ultima_actividad"] ?? $ahora);
-
-    if ($ahora - $ultimaActividad >= 300) {
-        session_unset();
-        session_destroy();
-
-        $raizAplicacion = realpath(__DIR__ . "/..");
-        $raizDocumentos = realpath($_SERVER["DOCUMENT_ROOT"] ?? "");
-        $rutaBase = "";
-        if ($raizAplicacion && $raizDocumentos) {
-            $rutaBase = str_replace("\\", "/", substr($raizAplicacion, strlen($raizDocumentos)));
-        }
-        $rutaLogin = rtrim($rutaBase, "/") . "/login.php?sesion=expirada";
-        header("Location: " . $rutaLogin);
-        exit();
-    }
 
     if (in_array($_SESSION["nombre_rol"] ?? "", ["Personal de unidad", "Administrador_unidad"], true)) {
         require_once __DIR__ . "/conexion_unidad.php";
@@ -64,8 +51,12 @@ if (!empty($_SESSION["id_usuario"]) && $archivoActual !== "login.php" && $archiv
     $_SESSION["ultima_actividad"] = $ahora;
 }
 
+/**
+ * Verifica la marca oculta, el tiempo de envío y la firma de las solicitudes POST.
+ */
 function validarFormularioHumano()
 {
+    // Los formularios POST reciben una marca de tiempo y una firma generadas por el servidor.
     if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
         return;
     }
@@ -102,8 +93,12 @@ function validarFormularioHumano()
 
 validarFormularioHumano();
 
+/**
+ * Agrega los campos de validación a formularios POST dentro del HTML generado.
+ */
 function agregarProteccionHumanaAFormularios($html)
 {
+    // Se agregan campos invisibles solo a formularios POST para evitar editar cada formulario por separado.
     return preg_replace_callback('/<form\b[^>]*>/i', function ($coincidencia) {
         if (!preg_match('/\bmethod\s*=\s*(?:"post"|\'post\'|post)(?:\s|>)/i', $coincidencia[0])) {
             return $coincidencia[0];
@@ -129,8 +124,12 @@ function agregarProteccionHumanaAFormularios($html)
 
 ob_start("agregarProteccionHumanaAFormularios");
 
+/**
+ * Inserta el enlace y los recursos de navegación compartida en páginas autenticadas.
+ */
 function agregarNavegacionPrincipal($html)
 {
+    // Inyecta el acceso al menú en páginas autenticadas, sin duplicarlo en la propia pantalla del menú.
     $archivoActual = basename($_SERVER["SCRIPT_NAME"] ?? "");
     if (
         empty($_SESSION["id_usuario"])

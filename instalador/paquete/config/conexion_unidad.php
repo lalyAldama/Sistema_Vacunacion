@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/conexion_instalacion.php";
 
+/** Abre la base de unidad y opcionalmente devuelve los parámetros de conexión usados. */
 function conexionAbrirUnidad(?array &$datosConexion = null): mysqli
 {
     $datos = conexionDatosInstalacion();

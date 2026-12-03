@@ -1,4 +1,5 @@
 <?php
+// Exporta el esquema y sus catálogos relacionados como un paquete protegido con contraseña.
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/importar_funciones.php";

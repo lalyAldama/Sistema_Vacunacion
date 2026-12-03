@@ -1,4 +1,5 @@
 <?php
+// Simula la base central para probar el alta de unidades sin modificar el entorno real.
 if (PHP_SAPI !== "cli" || class_exists("mysqli", false) || !function_exists("mb_strtolower")) {
     fwrite(STDERR, "Se requiere PHP CLI sin mysqli y con mbstring habilitado.\n");
     exit(2);

@@ -14,6 +14,7 @@ if (($_SESSION["nombre_rol"] ?? "") !== "Administrador_unidad") {
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
 
+// Registra personal en la base de la unidad y comprueba duplicados también en la base central si está disponible.
 $conexionUnidad = $conexion;
 $contextoUnidad = unidadObtenerContexto($conexionUnidad);
 $idUnidad = (int)$contextoUnidad["id_unidad"];

@@ -245,6 +245,7 @@ if (empty($_GET["id"])) {
 
 $id_paciente = $_GET["id"];
 
+/** Escapa los valores que se vuelven a mostrar en el formulario de edición. */
 function mostrar($valor) {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
@@ -568,6 +569,7 @@ document.querySelector("form[data-censo-anterior]").addEventListener("submit", f
         finalizar(new Error("No se pudo guardar una copia del censo antes del cambio. No se modificaron los datos."));
     }, 30000);
 
+    // Solo se envía el cambio después de confirmar que se guardó una copia del censo anterior.
     function finalizar(error) {
         if (finalizado) return;
         finalizado = true;

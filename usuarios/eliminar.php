@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
 
+// La eliminación desde esta pantalla se limita a cuentas de coordinación de la base central.
 $fuente = $_GET["fuente"] ?? "";
 if ($fuente !== "central") {
     http_response_code(403);

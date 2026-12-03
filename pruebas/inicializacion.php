@@ -1,4 +1,5 @@
 <?php
+// Verifica inicialización de bases vacías, repetición segura y rechazo de estados incompatibles.
 if (PHP_SAPI !== "cli") {
     exit(2);
 }

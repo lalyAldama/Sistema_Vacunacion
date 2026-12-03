@@ -1,4 +1,5 @@
 <?php
+// Comprueba el resultado del inicio de sesión bajo distintos fallos de conexión entre bases.
 if (PHP_SAPI !== "cli") {
     exit(2);
 }

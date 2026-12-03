@@ -86,12 +86,14 @@ if (!$stmtAplicaciones->execute()) {
 $aplicaciones = $stmtAplicaciones->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmtAplicaciones->close();
 
+/** Presenta una fecha en formato día/mes/año. */
 function formatoFecha($fecha) {
     if (!$fecha) return "";
     $dt = new DateTime($fecha);
     return $dt->format("d/m/Y");
 }
 
+/** Presenta una fecha con el nombre del día y del mes en español. */
 function formatoFechaCompleta($fecha) {
     if (!$fecha) return "";
     $dt = new DateTime($fecha);
@@ -139,7 +141,8 @@ function formatoFechaCompleta($fecha) {
             color: #333;
         }
         .tabla-expediente-contenedor {
-            overflow-x: auto;
+            max-height: 75vh;
+            overflow: auto;
             margin-bottom: 2rem;
         }
         .tabla-expediente {
@@ -266,7 +269,7 @@ function formatoFechaCompleta($fecha) {
                                         <?php endif; ?>
                                     </td>
                                     <td><?php echo htmlspecialchars($aplicacion["nombre_presentacion"] ?? "—", ENT_QUOTES, "UTF-8"); ?></td>
-                                    <td><?php echo htmlspecialchars($aplicacion["numero_lote"] ?? "—", ENT_QUOTES, "UTF-8"); ?></td>
+                                    <td><?php echo htmlspecialchars($aplicacion["numero_lote"] ?? "Solo registro", ENT_QUOTES, "UTF-8"); ?></td>
                                     <td><?php echo htmlspecialchars($aplicacion["fecha_caducidad"] ?? "—", ENT_QUOTES, "UTF-8"); ?></td>
                                     <td><?php echo htmlspecialchars($aplicacion["nombre_esquema"], ENT_QUOTES, "UTF-8"); ?></td>
                                     <td><?php echo htmlspecialchars($aplicacion["observaciones"] ?? "—", ENT_QUOTES, "UTF-8"); ?></td>

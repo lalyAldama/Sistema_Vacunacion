@@ -12,6 +12,10 @@ $nombre = $_SESSION["nombre"] ?? "Usuario";
 $esRolCoordinador = in_array($rol, ["Administrador", "Supervisor"], true);
 $unidadesDisponibles = [];
 $unidadSeleccionada = null;
+$esSede = false;
+$busquedaGlobal = "";
+$resultadosBusquedaGlobal = [];
+$hayMasResultadosBusquedaGlobal = false;
 if ($esRolCoordinador) {
     if (isset($_GET["seleccionar_unidad"])) {
         unset($_SESSION["id_unidad_seleccionada"]);
@@ -40,8 +44,41 @@ if ($esRolCoordinador) {
             http_response_code(404);
             exit("La unidad seleccionada no existe.");
         }
+        $idCensoSolicitado = null;
+        if (isset($_GET["censo"])) {
+            $idCensoSolicitado = filter_var($_GET["censo"], FILTER_VALIDATE_INT);
+            if ($idCensoSolicitado === false || $idCensoSolicitado < 1) {
+                http_response_code(400);
+                exit("El censo solicitado no es válido.");
+            }
+            $stmtCensoUnidad = $conexion->prepare(
+                "SELECT id_censo
+                 FROM PACIENTE_CENSO
+                 WHERE id_censo = ? AND id_unidad = ?
+                 LIMIT 1"
+            );
+            if (!$stmtCensoUnidad) {
+                http_response_code(500);
+                exit("No se pudo validar el censo solicitado: " . $conexion->error);
+            }
+            $stmtCensoUnidad->bind_param("ii", $idCensoSolicitado, $idUnidadSolicitada);
+            if (!$stmtCensoUnidad->execute()) {
+                http_response_code(500);
+                exit("No se pudo validar el censo solicitado: " . $stmtCensoUnidad->error);
+            }
+            $censoDisponible = $stmtCensoUnidad->get_result()->fetch_assoc() !== null;
+            $stmtCensoUnidad->close();
+            if (!$censoDisponible) {
+                http_response_code(404);
+                exit("El censo no contiene pacientes de la unidad seleccionada.");
+            }
+        }
         $_SESSION["id_unidad_seleccionada"] = $idUnidadSolicitada;
-        header("Location: menu.php");
+        if ($idCensoSolicitado !== null) {
+            header("Location: censo/index.php?censo=" . (int)$idCensoSolicitado);
+        } else {
+            header("Location: menu.php");
+        }
         exit();
     }
 
@@ -69,8 +106,19 @@ if ($esRolCoordinador) {
 
     if (!$unidadSeleccionada) {
         require_once __DIR__ . "/config/conexion.php";
+        $existeInicializacion = $conexion->query("SHOW TABLES LIKE 'INICIALIZACION_SISTEMA'");
+        if ($existeInicializacion && $existeInicializacion->num_rows > 0) {
+            $filaTipo = $conexion->query("SELECT tipo FROM INICIALIZACION_SISTEMA WHERE id = 1")->fetch_assoc();
+            $esSede = ($filaTipo["tipo"] ?? "") === "sede";
+        }
+        if ($existeInicializacion) {
+            $existeInicializacion->free();
+        }
+        // En una instalación de sede, la unidad 1 es la propia sede y no es una unidad de vacunación.
         $resultadoUnidades = $conexion->query(
-            "SELECT id_unidad, nombre_unidad FROM UNIDAD ORDER BY nombre_unidad"
+            "SELECT id_unidad, nombre_unidad FROM UNIDAD"
+            . ($esSede ? " WHERE id_unidad <> 1" : "")
+            . " ORDER BY nombre_unidad"
         );
         if (!$resultadoUnidades) {
             http_response_code(500);
@@ -78,6 +126,85 @@ if ($esRolCoordinador) {
         }
         $unidadesDisponibles = $resultadoUnidades->fetch_all(MYSQLI_ASSOC);
         $resultadoUnidades->free();
+
+        if ($esSede && isset($_GET["buscar_paciente"])) {
+            if (
+                !is_string($_GET["buscar_paciente"])
+                || mb_strlen($_GET["buscar_paciente"], "UTF-8") > 150
+            ) {
+                http_response_code(400);
+                exit("La búsqueda debe ser texto de hasta 150 caracteres.");
+            }
+            $busquedaGlobal = trim($_GET["buscar_paciente"]);
+            if ($busquedaGlobal !== "") {
+                $palabras = preg_split('/\s+/u', $busquedaGlobal, -1, PREG_SPLIT_NO_EMPTY);
+                if ($palabras === false || count($palabras) === 0) {
+                    http_response_code(400);
+                    exit("El texto de búsqueda no es válido.");
+                }
+
+                $condicionesBusqueda = [];
+                $parametrosBusqueda = [];
+                foreach ($palabras as $palabra) {
+                    $condicionesBusqueda[] = "(p.nombres LIKE ? OR p.ap_pat LIKE ? OR p.ap_mat LIKE ?)";
+                    $terminoBusqueda = "%" . $palabra . "%";
+                    array_push(
+                        $parametrosBusqueda,
+                        $terminoBusqueda,
+                        $terminoBusqueda,
+                        $terminoBusqueda
+                    );
+                }
+
+                $sqlBusqueda = "
+                    SELECT
+                        pc.id_unidad,
+                        pc.id_censo,
+                        u.nombre_unidad,
+                        c.nombre_censo,
+                        p.nombres,
+                        p.ap_pat,
+                        p.ap_mat
+                    FROM PACIENTE_CENSO pc
+                    INNER JOIN PACIENTE p
+                        ON p.id_paciente = pc.id_paciente
+                    INNER JOIN CENSO c
+                        ON c.id_censo = pc.id_censo
+                    INNER JOIN UNIDAD u
+                        ON u.id_unidad = pc.id_unidad
+                    WHERE pc.id_unidad <> 1
+                      AND " . implode(" AND ", $condicionesBusqueda) . "
+                    ORDER BY
+                        u.nombre_unidad,
+                        c.nombre_censo,
+                        p.ap_pat,
+                        p.ap_mat,
+                        p.nombres
+                    LIMIT 51
+                ";
+                $stmtBusqueda = $conexion->prepare($sqlBusqueda);
+                if (!$stmtBusqueda) {
+                    http_response_code(500);
+                    exit("No se pudo preparar la búsqueda de pacientes: " . $conexion->error);
+                }
+                $tiposBusqueda = str_repeat("s", count($parametrosBusqueda));
+                if (!$stmtBusqueda->bind_param($tiposBusqueda, ...$parametrosBusqueda)) {
+                    http_response_code(500);
+                    exit("No se pudieron preparar los términos de búsqueda: " . $stmtBusqueda->error);
+                }
+                if (!$stmtBusqueda->execute()) {
+                    http_response_code(500);
+                    exit("No se pudo realizar la búsqueda de pacientes: " . $stmtBusqueda->error);
+                }
+                $resultadosBusquedaGlobal = $stmtBusqueda->get_result()->fetch_all(MYSQLI_ASSOC);
+                $stmtBusqueda->close();
+
+                $hayMasResultadosBusquedaGlobal = count($resultadosBusquedaGlobal) > 50;
+                if ($hayMasResultadosBusquedaGlobal) {
+                    $resultadosBusquedaGlobal = array_slice($resultadosBusquedaGlobal, 0, 50);
+                }
+            }
+        }
     }
 }
 ?>
@@ -186,6 +313,64 @@ if ($esRolCoordinador) {
                 </p>
             <?php } ?>
         </section>
+
+        <?php if ($esSede && $esRolCoordinador && !$unidadSeleccionada) { ?>
+            <section class="menu-busqueda-global" aria-labelledby="titulo-busqueda-global">
+                <h2 id="titulo-busqueda-global">Buscar paciente en todas las unidades</h2>
+                <p>Escribe uno o varios nombres o apellidos para encontrar su censo.</p>
+                <form class="menu-busqueda-formulario" method="get" action="menu.php" role="search">
+                    <label for="buscar-paciente-global">
+                        Nombre o apellido
+                        <input
+                            id="buscar-paciente-global"
+                            type="search"
+                            name="buscar_paciente"
+                            value="<?php echo htmlspecialchars($busquedaGlobal, ENT_QUOTES, "UTF-8"); ?>"
+                            maxlength="150"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="submit">Buscar</button>
+                </form>
+
+                <?php if ($busquedaGlobal !== "") { ?>
+                    <?php if (!$resultadosBusquedaGlobal) { ?>
+                        <p class="menu-busqueda-mensaje" role="status">No se encontraron pacientes con ese nombre.</p>
+                    <?php } else { ?>
+                        <p class="menu-busqueda-mensaje" role="status">
+                            <?php if ($hayMasResultadosBusquedaGlobal) { ?>
+                                Se encontraron más de 50 coincidencias. Se muestran las primeras 50; agrega un apellido para precisar la búsqueda.
+                            <?php } else { ?>
+                                <?php echo count($resultadosBusquedaGlobal); ?> coincidencias encontradas.
+                            <?php } ?>
+                        </p>
+                        <div class="menu-busqueda-resultados" aria-live="polite">
+                            <?php foreach ($resultadosBusquedaGlobal as $resultadoBusqueda) { ?>
+                                <?php
+                                $nombrePacienteEncontrado = trim(
+                                    $resultadoBusqueda["nombres"] . " "
+                                    . $resultadoBusqueda["ap_pat"] . " "
+                                    . $resultadoBusqueda["ap_mat"]
+                                );
+                                ?>
+                                <article class="menu-busqueda-resultado">
+                                    <div>
+                                        <strong><?php echo htmlspecialchars($nombrePacienteEncontrado, ENT_QUOTES, "UTF-8"); ?></strong>
+                                        <small>
+                                            Unidad: <?php echo htmlspecialchars($resultadoBusqueda["nombre_unidad"], ENT_QUOTES, "UTF-8"); ?>
+                                            · Censo: <?php echo htmlspecialchars($resultadoBusqueda["nombre_censo"], ENT_QUOTES, "UTF-8"); ?>
+                                        </small>
+                                    </div>
+                                    <a
+                                        href="menu.php?unidad=<?php echo (int)$resultadoBusqueda["id_unidad"]; ?>&amp;censo=<?php echo (int)$resultadoBusqueda["id_censo"]; ?>"
+                                    >Abrir censo completo</a>
+                                </article>
+                            <?php } ?>
+                        </div>
+                    <?php } ?>
+                <?php } ?>
+            </section>
+        <?php } ?>
 
         <section class="menu-modulos">
 

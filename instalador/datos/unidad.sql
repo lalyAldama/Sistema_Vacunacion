@@ -387,7 +387,7 @@ INSERT INTO `biologico` (`id_biologico`,`nombre_biologico`) VALUES ('12','Tdpa')
 INSERT INTO `biologico` (`id_biologico`,`nombre_biologico`) VALUES ('8','Varicela');
 INSERT INTO `biologico` (`id_biologico`,`nombre_biologico`) VALUES ('10','VPH');
 INSERT INTO `biologico` (`id_biologico`,`nombre_biologico`) VALUES ('19','VSR');
-INSERT INTO `censo` (`id_censo`,`nombre_censo`,`id_esquema`) VALUES ('1','Censo de 0-19 años','1');
+INSERT INTO `censo` (`id_censo`,`nombre_censo`,`id_esquema`) VALUES ('1','Censo de 0-9 años','1');
 INSERT INTO `censo` (`id_censo`,`nombre_censo`,`id_esquema`) VALUES ('2','Censo de 10-19 años','2');
 INSERT INTO `censo` (`id_censo`,`nombre_censo`,`id_esquema`) VALUES ('3','Censo de adultos y embarazadas','3');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('13','Afecciones cardiacas');
@@ -399,6 +399,7 @@ INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('12
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('5','Enfermedad pulmonar cronica');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('7','Enfermedades cardiacas o pulmonares congenitas u otros');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('11','Fibrosis quistica');
+INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('16','Hipertensión arterial');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('9','Inmunosupresion adquirida por enfermedad o tratamiento');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('8','Insuficencia Renal');
 INSERT INTO `comorbilidad` (`id_comorbilidad`,`nombre_comorbilidad`) VALUES ('3','Obesidad Morbida');
@@ -412,7 +413,7 @@ INSERT INTO `dosis` (`id_dosis`,`nombre_dosis`) VALUES ('6','Adicional');
 INSERT INTO `dosis` (`id_dosis`,`nombre_dosis`) VALUES ('7','Anual');
 INSERT INTO `dosis` (`id_dosis`,`nombre_dosis`) VALUES ('5','Refuerzo');
 INSERT INTO `dosis` (`id_dosis`,`nombre_dosis`) VALUES ('1','Unica');
-INSERT INTO `esquema` (`id_esquema`,`nombre_esquema`) VALUES ('1','Esquema 0-19 años');
+INSERT INTO `esquema` (`id_esquema`,`nombre_esquema`) VALUES ('1','Esquema 0-9 años');
 INSERT INTO `esquema` (`id_esquema`,`nombre_esquema`) VALUES ('2','Esquema 10-19 años');
 INSERT INTO `esquema` (`id_esquema`,`nombre_esquema`) VALUES ('3','Esquema adultos y embarazadas');
 INSERT INTO `esquema_biologico` (`id_esquema_biologico`,`id_esquema`,`id_biologico`) VALUES ('1','1','1');
@@ -544,8 +545,8 @@ INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacio
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('13','13','Presentacion Td','10','0.50');
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('14','14','Presentacion Neumococo Conjugada (20)','1','0.50');
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('15','15','Presentacion Neumococo Poliscarida','1','0.50');
-INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('16','16','Presentacion COVID moderna adultos','10','0.50');
-INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('17','16','Presentacion COVID moderna pediatrica','20','0.25');
+INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('16','16','Presentacion COVID moderna adultos','5','0.50');
+INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('17','16','Presentacion COVID moderna pediatrica','10','0.25');
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('18','17','Presentacion Pfizer','6','0.30');
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('19','18','Presentacion  Influenza adultos','10','0.50');
 INSERT INTO `presentacion` (`id_presentacion`,`id_biologico`,`nombre_presentacion`,`dosis_por_frasco`,`ml_por_dosis`) VALUES ('20','18','Presentatcion Influenza pediatrica','20','0.25');

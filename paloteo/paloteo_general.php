@@ -15,11 +15,13 @@ asegurarClasificacionHepatitisB($conexion);
 asegurarClasificacionSr($conexion);
 asegurarClasificacionVaricelaHepatitisA($conexion);
 
+/** Escapa texto de salida para la vista del paloteo general. */
 function escapar($valor)
 {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
 }
 
+/** Valida el periodo solicitado o devuelve el valor predeterminado cuando no se indicó. */
 function leerPeriodo($valor, $minimo, $maximo, $predeterminado)
 {
     if ($valor === null || $valor === "") {
@@ -40,6 +42,7 @@ function leerPeriodo($valor, $minimo, $maximo, $predeterminado)
     return $validado;
 }
 
+/** Lee un ajuste de día o de categoría y devuelve cero si no hay un valor numérico guardado. */
 function ajusteGuardado($ajustes, $clave, $campo, $dia = null)
 {
     $ajusteRenglon = is_array($ajustes[$clave] ?? null) ? $ajustes[$clave] : [];
@@ -50,6 +53,24 @@ function ajusteGuardado($ajustes, $clave, $campo, $dia = null)
     return is_numeric($valor) ? (int)$valor : 0;
 }
 
+/** Lee el ID de lote asociado a un ajuste manual guardado. */
+function loteGuardado($ajustes, $clave, $campo)
+{
+    $lotes = is_array($ajustes[$clave]["lotes"] ?? null) ? $ajustes[$clave]["lotes"] : [];
+    $valor = $lotes[$campo] ?? 0;
+    return is_numeric($valor) ? (int)$valor : 0;
+}
+
+/** Comprueba que el ID de lote recibido tenga un formato numérico permitido. */
+function validarLoteElegido($idLote)
+{
+    if ((!is_string($idLote) && !is_int($idLote)) || !preg_match('/^\d{1,10}$/', (string)$idLote)) {
+        return "El lote elegido para un ajuste no es válido.";
+    }
+    return null;
+}
+
+/** Normaliza etiquetas del paloteo para resolver nombres de dosis sin diferencias de acentos. */
 function normalizarEtiquetaPaloteo($valor)
 {
     $valor = mb_strtolower(trim((string)$valor), "UTF-8");
@@ -73,14 +94,15 @@ $obtenerDosisPaloteo = function ($nombre) {
     if (str_contains($nombre, "unica")) {
         return "unica";
     }
-    if (str_contains($nombre, "primera") || preg_match('/(^|\D)1(\D|$)/', $nombre)) {
-        return "primera";
+    foreach (["primera", "segunda", "tercera"] as $palabraDosis) {
+        if (str_contains($nombre, $palabraDosis)) {
+            return $palabraDosis;
+        }
     }
-    if (str_contains($nombre, "segunda") || preg_match('/(^|\D)2(\D|$)/', $nombre)) {
-        return "segunda";
-    }
-    if (str_contains($nombre, "tercera") || preg_match('/(^|\D)3(\D|$)/', $nombre)) {
-        return "tercera";
+    foreach (["primera" => 1, "segunda" => 2, "tercera" => 3] as $codigoDosisNumero => $numeroDosis) {
+        if (preg_match('/(^|\D)' . $numeroDosis . '(\D|$)/', $nombre)) {
+            return $codigoDosisNumero;
+        }
     }
 
     return "";
@@ -540,6 +562,7 @@ $sqlAplicaciones = "SELECT
                     LEFT JOIN PRESENTACION pr ON pr.id_presentacion = l.id_presentacion
                     LEFT JOIN BIOLOGICO b_aplicado ON b_aplicado.id_biologico = pr.id_biologico
                     WHERE av.id_unidad = ?
+                        AND av.id_lote IS NOT NULL
                         AND av.fecha_aplicacion >= ?
                         AND av.fecha_aplicacion < ?
                     ORDER BY av.fecha_aplicacion, b.nombre_biologico, d.nombre_dosis";
@@ -900,6 +923,7 @@ while ($aplicacion = $resultadoAplicaciones->fetch_assoc()) {
                                   INNER JOIN DOSIS d_historial
                                       ON d_historial.id_dosis = ebd_historial.id_dosis
                                   WHERE av_historial.id_paciente = ?
+                                      AND av_historial.id_lote IS NOT NULL
                                       AND eb_historial.id_biologico = ?
                                       AND av_historial.fecha_aplicacion < ?
                                   ORDER BY av_historial.fecha_aplicacion";
@@ -1149,6 +1173,9 @@ while ($aplicacion = $resultadoAplicaciones->fetch_assoc()) {
         }
 
         $etiqueta = normalizarEtiquetaPaloteo($renglon["grupo"] . " " . $renglon["detalle"]);
+        if (in_array($familia, ["td", "tdpa"], true)) {
+            $etiqueta = preg_replace('/\([^)]*\)/', '', $etiqueta);
+        }
         $dosisEsperada = $obtenerDosisPaloteo(
             in_array($familia, ["neumococo", "neumococo20"], true)
                 && str_contains($idRenglon, "_rescate")
@@ -1389,6 +1416,7 @@ if (defined("INFORME_MENSUAL_SOLICITANDO_CONTEOS")) {
         "nombreUnidad" => $nombreUnidad,
         "nombreResponsable" => $nombreResponsable,
         "aplicacionesSinClasificar" => $aplicacionesSinClasificar,
+        "aplicacionesSinClasificarPorFamilia" => $aplicacionesSinClasificarPorFamilia,
         "aplicacionesSinClasificarNoExcluidas" => $aplicacionesSinClasificar
             - ($aplicacionesSinClasificarPorFamilia["influenza"] ?? 0)
             - ($aplicacionesSinClasificarPorFamilia["neumococo23"] ?? 0),
@@ -1417,7 +1445,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 "migrantes" => 0
             ];
             $diasRecibidos = $valores["dias"] ?? [];
-            if (!is_array($diasRecibidos)) {
+            $lotesRecibidos = $valores["lotes"] ?? [];
+            if (!is_array($diasRecibidos) || !is_array($lotesRecibidos)) {
                 $mensajeError = "Los ajustes diarios recibidos no son válidos.";
                 break;
             }
@@ -1445,6 +1474,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
                 if ($ajuste !== 0) {
                     $ajustesValidados[$clave]["dias"][$dia] = $ajuste;
+                    if (!empty($lotesRecibidos[$dia])) {
+                        $errorLote = validarLoteElegido($lotesRecibidos[$dia]);
+                        if ($errorLote !== null) {
+                            $mensajeError = $errorLote;
+                            break 2;
+                        }
+                        $ajustesValidados[$clave]["lotes"][$dia] = (int)$lotesRecibidos[$dia];
+                    }
                 }
             }
 
@@ -1460,10 +1497,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     break 2;
                 }
                 $ajustesValidados[$clave][$campo] = $ajuste;
+                if ($campo === "migrantes" && $ajuste !== 0 && !empty($lotesRecibidos["migrantes"])) {
+                    $errorLote = validarLoteElegido($lotesRecibidos["migrantes"]);
+                    if ($errorLote !== null) {
+                        $mensajeError = $errorLote;
+                        break 2;
+                    }
+                    $ajustesValidados[$clave]["lotes"]["migrantes"] = (int)$lotesRecibidos["migrantes"];
+                }
             }
         }
 
         $encabezadoValido = [];
+        if ($mensajeError === "") {
+            $mensajeError = (string)paloteoValidarLotesMes($conexion, $idUnidad, $ajustesValidados, $anio, $mes);
+        }
         foreach (["jurisdiccion", "localidad", "responsable"] as $campo) {
             $valor = $encabezadoRecibido[$campo] ?? "";
             if (!is_string($valor) || mb_strlen($valor, "UTF-8") > 150) {
@@ -1632,6 +1680,10 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
         .titulo-pagina { margin: 0; padding: 10px; text-align: center; font-size: 13px; }
         .formato-pagina + .formato-pagina { margin-top: 20px; }
         .ajuste { width: 40px; max-width: 100%; padding: 2px 1px; border: 1px solid #c4d0d7; border-radius: 3px; text-align: center; font-size: 10px; }
+        .dialogo-lote { border: 1px solid #c4d0d7; border-radius: 8px; padding: 18px; max-width: 460px; }
+        .dialogo-lote::backdrop { background: rgba(0, 0, 0, .4); }
+        .lista-lotes-ajuste label { display: block; padding: 6px 0; }
+        .acciones-dialogo-lote { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
         .conteo-impresion { display: none; }
         tfoot th { background: #dce7ec; font-size: 10px; }
         .pie { padding: 12px 18px; color: #526977; font-size: 11px; }
@@ -1883,7 +1935,13 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                                                                aria-label="Ajuste manual: <?php echo escapar($biologico . ", " . $grupo . ", " . $renglon["detalle"] . ", día " . $dia); ?>"
                                                                value="<?php echo $ajuste; ?>"
                                                                data-dia="<?php echo $dia; ?>"
+                                                               data-clave="<?php echo escapar($clave); ?>"
                                                                data-auto="<?php echo $conteoAuto; ?>">
+                                                        <?php if ($ajuste !== 0 && loteGuardado($ajustes, $clave, $dia) > 0): ?>
+                                                            <input type="hidden" class="ajuste-lote"
+                                                                   name="ajustes[<?php echo escapar($clave); ?>][lotes][<?php echo $dia; ?>]"
+                                                                   value="<?php echo loteGuardado($ajustes, $clave, $dia); ?>">
+                                                        <?php endif; ?>
                                                         <span class="conteo-impresion"><?php echo $conteoAuto + $ajuste; ?></span>
                                                     </td>
                                                 <?php endif; ?>
@@ -1916,7 +1974,13 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
                                                        name="ajustes[<?php echo escapar($clave); ?>][migrantes]"
                                                        aria-label="Ajuste manual de migrantes: <?php echo escapar($biologico . ", " . $grupo . ", " . $renglon["detalle"]); ?>"
                                                        value="<?php echo ajusteGuardado($ajustes, $clave, "migrantes"); ?>"
+                                                       data-clave="<?php echo escapar($clave); ?>"
                                                        data-auto="<?php echo $automaticos[$clave]["migrantes"]; ?>">
+                                                <?php if (ajusteGuardado($ajustes, $clave, "migrantes") !== 0 && loteGuardado($ajustes, $clave, "migrantes") > 0): ?>
+                                                    <input type="hidden" class="ajuste-lote"
+                                                           name="ajustes[<?php echo escapar($clave); ?>][lotes][migrantes]"
+                                                           value="<?php echo loteGuardado($ajustes, $clave, "migrantes"); ?>">
+                                                <?php endif; ?>
                                                 <span class="conteo-impresion"><?php echo $migrantesRenglon; ?></span>
                                             </td>
                                         </tr>
@@ -1944,6 +2008,17 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
     </section>
 
 </main>
+<?php if (!$soloConsulta): ?>
+<dialog id="dialogo-lote" class="dialogo-lote">
+    <h3>Lote del ajuste</h3>
+    <p id="texto-lote-ajuste"></p>
+    <div id="lista-lotes-ajuste" class="lista-lotes-ajuste"></div>
+    <div class="acciones-dialogo-lote">
+        <button type="button" class="secundario" id="cancelar-lote-ajuste">Cancelar</button>
+        <button type="button" class="primario" id="confirmar-lote-ajuste">Aceptar</button>
+    </div>
+</dialog>
+<?php endif; ?>
 <script>
     function actualizarTotales() {
         var cantidadDias = <?php echo $diasFormato; ?>;
@@ -2040,6 +2115,144 @@ $guardado = ($_GET["guardado"] ?? "") === "1";
             actualizarTotales();
         });
     });
+
+    // PHP descarta los campos que pasan de max_input_vars; solo se envían los ajustes distintos de cero.
+    var formularioPaloteo = document.getElementById("form-paloteo");
+
+    var dialogoLote = document.getElementById("dialogo-lote");
+    if (dialogoLote) {
+        var listaLotes = document.getElementById("lista-lotes-ajuste");
+        var textoLote = document.getElementById("texto-lote-ajuste");
+        var campoPendiente = null;
+
+        function quitarLoteElegido(campo) {
+            var oculto = campo.closest("td").querySelector(".ajuste-lote");
+            if (oculto) {
+                oculto.remove();
+            }
+        }
+
+        function guardarLoteElegido(campo, idLote) {
+            var celda = campo.closest("td");
+            var oculto = celda.querySelector(".ajuste-lote");
+            if (!oculto) {
+                oculto = document.createElement("input");
+                oculto.type = "hidden";
+                oculto.className = "ajuste-lote";
+                oculto.name = campo.name.replace(/\]\[(dias|migrantes)\](\[\d+\])?$/, function (_, tipo, dia) {
+                    return "][lotes][" + (tipo === "migrantes" ? "migrantes" : dia.slice(1, -1)) + "]";
+                });
+                celda.appendChild(oculto);
+            }
+            oculto.value = String(idLote);
+        }
+
+        function revertirAjuste(campo) {
+            // Cancelar la selección de lote también revierte el valor que aún no se ha confirmado.
+            campo.value = campo.dataset.previo || "0";
+            campo.dispatchEvent(new Event("input"));
+            if (Number.parseInt(campo.value || "0", 10) === 0) {
+                quitarLoteElegido(campo);
+            }
+        }
+
+        function consultarLotesAjuste(campo) {
+            var valor = Number.parseInt(campo.value || "0", 10);
+            if (!Number.isFinite(valor) || valor === 0) {
+                quitarLoteElegido(campo);
+                campo.dataset.previo = "0";
+                return;
+            }
+            var parametros = new URLSearchParams({
+                clave: campo.dataset.clave,
+                anio: "<?php echo $anio; ?>",
+                mes: "<?php echo $mes; ?>",
+                dia: campo.dataset.dia || "0"
+            });
+            // El servidor calcula las existencias históricas y devuelve los lotes elegibles para este ajuste.
+            fetch("lotes_ajuste.php?" + parametros.toString(), { credentials: "same-origin" })
+                .then(function (respuesta) { return respuesta.ok ? respuesta.json() : { lotes: [] }; })
+                .then(function (datos) {
+                    var lotes = Array.isArray(datos.lotes) ? datos.lotes : [];
+                    if (lotes.length < 2) {
+                        // Con cero o un lote no se pide una selección manual.
+                        quitarLoteElegido(campo);
+                        campo.dataset.previo = campo.value;
+                        return;
+                    }
+                    var guardado = campo.closest("td").querySelector(".ajuste-lote");
+                    var elegido = guardado ? Number.parseInt(guardado.value, 10) : 0;
+                    var primeroDisponible = null;
+                    listaLotes.textContent = "";
+                    lotes.forEach(function (lote) {
+                        var alcanza = valor < 0 || lote.existencia >= valor;
+                        var etiqueta = document.createElement("label");
+                        var opcion = document.createElement("input");
+                        opcion.type = "radio";
+                        opcion.name = "lote-ajuste";
+                        opcion.value = String(lote.id_lote);
+                        opcion.disabled = !alcanza;
+                        if (alcanza && primeroDisponible === null) {
+                            primeroDisponible = opcion;
+                        }
+                        if (alcanza && lote.id_lote === elegido) {
+                            primeroDisponible = opcion;
+                        }
+                        etiqueta.appendChild(opcion);
+                        etiqueta.appendChild(document.createTextNode(
+                            " Lote " + lote.numero_lote + " · caduca " + lote.fecha_caducidad
+                            + " · " + lote.existencia + " dosis" + (alcanza ? "" : " (insuficiente)")
+                        ));
+                        listaLotes.appendChild(etiqueta);
+                    });
+                    if (primeroDisponible) {
+                        primeroDisponible.checked = true;
+                    }
+                    textoLote.textContent = (valor > 0 ? "Descontar " : "Devolver ") + Math.abs(valor)
+                        + " dosis" + (campo.dataset.dia ? " del día " + campo.dataset.dia : " de migrantes")
+                        + ". Elige el lote:";
+                    document.getElementById("confirmar-lote-ajuste").disabled = primeroDisponible === null;
+                    campoPendiente = campo;
+                    dialogoLote.showModal();
+                })
+                .catch(function () {
+                    campo.dataset.previo = campo.value;
+                });
+        }
+
+        document.querySelectorAll(".ajuste-dia, .ajuste-migrantes").forEach(function (campo) {
+            campo.dataset.previo = campo.value;
+            campo.addEventListener("change", function () { consultarLotesAjuste(campo); });
+        });
+
+        document.getElementById("confirmar-lote-ajuste").addEventListener("click", function () {
+            var seleccionado = listaLotes.querySelector("input:checked");
+            if (seleccionado && campoPendiente) {
+                guardarLoteElegido(campoPendiente, seleccionado.value);
+                campoPendiente.dataset.previo = campoPendiente.value;
+                campoPendiente = null;
+            }
+            dialogoLote.close("elegido");
+        });
+        document.getElementById("cancelar-lote-ajuste").addEventListener("click", function () {
+            dialogoLote.close("cancelado");
+        });
+        dialogoLote.addEventListener("close", function () {
+            if (campoPendiente) {
+                revertirAjuste(campoPendiente);
+                campoPendiente = null;
+            }
+        });
+    }
+    if (formularioPaloteo) {
+        formularioPaloteo.addEventListener("submit", function () {
+            formularioPaloteo.querySelectorAll(".ajuste").forEach(function (campo) {
+                if (Number.parseInt(campo.value || "0", 10) === 0) {
+                    campo.disabled = true;
+                }
+            });
+        });
+    }
 </script>
 </body>
 </html>

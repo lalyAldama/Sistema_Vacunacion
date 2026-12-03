@@ -110,6 +110,9 @@ C:\xampp\htdocs\SistemaVacunacion\
 └── instalador_datos/
     ├── central.sql
     └── unidad.sql
+└── inventario_inicial
+    ├── funciones.php
+    └── funciones.php
 ```
 
 ---

@@ -2,6 +2,10 @@
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
 
+// La edición de presentaciones está deshabilitada; se deben crear nuevas para preservar referencias existentes.
+http_response_code(403);
+exit("Las presentaciones ya no se pueden editar. Crea una nueva si necesitas otra.");
+
 // Obtener el ID de la presentación
 $id_presentacion = $_GET['id'];
 

@@ -1,4 +1,5 @@
 <?php
+// Importa en la unidad un esquema y su configuración exportados desde la sede.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (!isset($_SESSION["id_usuario"])) {

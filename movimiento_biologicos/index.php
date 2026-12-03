@@ -260,6 +260,19 @@ $aplicadasAnio = array_merge(
     cargarFilas($conexion, $sqlAplicacionesVphAnonimas, "iss", $idUnidad, $inicioAnio, $finMes)
 );
 
+$ajustesPaloteoMes = paloteoAjustesDosisPorLote($conexion, $idUnidad, $inicioMes, $finMes);
+$ajustesPaloteoAnio = paloteoAjustesDosisPorLote($conexion, $idUnidad, $inicioAnio, $finMes);
+foreach ([[&$aplicadasMes, $ajustesPaloteoMes], [&$aplicadasAnio, $ajustesPaloteoAnio]] as [&$destinoAjustes, $ajustesPeriodo]) {
+    foreach ($ajustesPeriodo as $ajustePaloteo) {
+        $destinoAjustes[] = [
+            "id_biologico_lote" => $ajustePaloteo["id_biologico"],
+            "id_biologico_indicado" => $ajustePaloteo["id_biologico"],
+            "total" => $ajustePaloteo["dosis"]
+        ];
+    }
+}
+unset($destinoAjustes);
+
 function separarAplicacionesPorBiologicoYReemplazo($filas, $paresReemplazo)
 {
     $porBiologico = [];
@@ -379,6 +392,22 @@ $lotesApertura = cargarFilas(
     $inicioMes
 );
 
+$sumarAjustesPaloteoALotes = static function (array $lotes, array $ajustes): array {
+    foreach ($lotes as &$lote) {
+        $lote["aplicaciones"] = (float)$lote["aplicaciones"]
+            + ($ajustes[(int)$lote["id_lote"]]["dosis"] ?? 0);
+    }
+    return $lotes;
+};
+$lotesSaldo = $sumarAjustesPaloteoALotes(
+    $lotesSaldo,
+    paloteoAjustesDosisPorLote($conexion, $idUnidad, null, $finMes)
+);
+$lotesApertura = $sumarAjustesPaloteoALotes(
+    $lotesApertura,
+    paloteoAjustesDosisPorLote($conexion, $idUnidad, null, $inicioMes)
+);
+
 $sqlLotesConMovimientoMes = "SELECT mb.id_lote
                              FROM MOVIMIENTO_BIOLOGICO mb
                              WHERE mb.fecha_movimiento >= ? AND mb.fecha_movimiento < ?
@@ -389,7 +418,7 @@ $sqlLotesConMovimientoMes = "SELECT mb.id_lote
                              UNION
                              SELECT av.id_lote
                              FROM APLICACION_VACUNA av
-                             WHERE av.id_unidad = ? AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?
+                             WHERE av.id_unidad = ? AND av.id_lote IS NOT NULL AND av.fecha_aplicacion >= ? AND av.fecha_aplicacion < ?
                              UNION
                              SELECT aa.id_lote
                              FROM APLICACION_VPH_ANONIMA aa
@@ -410,6 +439,9 @@ $movimientosLotesMes = cargarFilas(
     $finMes
 );
 $lotesConMovimientoMes = [];
+foreach (array_keys($ajustesPaloteoMes) as $idLoteAjustado) {
+    $lotesConMovimientoMes[(int)$idLoteAjustado] = true;
+}
 foreach ($movimientosLotesMes as $movimientoLote) {
     $lotesConMovimientoMes[(int)$movimientoLote["id_lote"]] = true;
 }
@@ -440,8 +472,14 @@ $lotesDesechoMes = cargarFilas($conexion, $sqlLotesDesecho, "iss", $idUnidad, $i
 
 $sqlLotesDonacion = "SELECT p.id_presentacion, l.id_lote,
                             SUM(mb.cantidad_dosis) AS dosis_donadas,
-                            GROUP_CONCAT(DISTINCT u.nombre_unidad SEPARATOR ' | ') AS unidad_receptora,
-                            GROUP_CONCAT(DISTINCT NULLIF(TRIM(mb.observaciones), '') SEPARATOR ' | ') AS observaciones
+                            GROUP_CONCAT(DISTINCT CASE
+                                WHEN mb.id_unidad_receptora IS NULL AND mb.observaciones LIKE 'Unidad receptora: %'
+                                THEN TRIM(SUBSTRING_INDEX(SUBSTRING(mb.observaciones, 19), CHAR(10), 1))
+                                ELSE u.nombre_unidad END SEPARATOR ' | ') AS unidad_receptora,
+                            GROUP_CONCAT(DISTINCT NULLIF(TRIM(CASE
+                                WHEN mb.id_unidad_receptora IS NULL AND mb.observaciones LIKE 'Unidad receptora: %'
+                                THEN SUBSTRING(mb.observaciones, LOCATE(CHAR(10), mb.observaciones) + 1)
+                                ELSE mb.observaciones END), '') SEPARATOR ' | ') AS observaciones
                      FROM MOVIMIENTO_BIOLOGICO mb
                      INNER JOIN LOTE l ON l.id_lote = mb.id_lote
                      INNER JOIN PRESENTACION p ON p.id_presentacion = l.id_presentacion
@@ -616,6 +654,13 @@ foreach ($catalogo as $grupo) {
             $desde,
             $hasta
         )[0] ?? ["pediatrica"=>0, "adulto"=>0];
+        // Los ajustes del paloteo no tienen edad: se cuentan en la fila de adultos.
+        $ajustesPeriodo = $periodo === "mes" ? $ajustesPaloteoMes : $ajustesPaloteoAnio;
+        foreach ($ajustesPeriodo as $ajustePaloteo) {
+            if (in_array((int)$ajustePaloteo["id_biologico"], $idsFamilia, true)) {
+                $conteoEdad["adulto"] = (float)$conteoEdad["adulto"] + $ajustePaloteo["dosis"];
+            }
+        }
         $destino = $periodo === "mes" ? "appsEdadMes" : "appsEdadAnio";
         ${$destino}[$grupo["familiaEdad"]] = $conteoEdad;
     }

@@ -3,6 +3,7 @@
 require_once __DIR__ . "/importar_funciones.php";
 require_once __DIR__ . "/../censo/configuracion.php";
 
+/** Comprueba que los catálogos de un esquema ya existente coincidan con el paquete recibido. */
 function esquemasVerificarExistentes(mysqli $conexion, array $paquete, int $idEsquema): void
 {
     $secciones = [
@@ -53,6 +54,7 @@ function esquemasVerificarExistentes(mysqli $conexion, array $paquete, int $idEs
     }
 }
 
+/** Valida e incorpora un paquete de esquema, sus reglas de censo y las presentaciones relacionadas. */
 function esquemasAplicarPaquete(mysqli $conexion, array $paquete, int $idUnidad): int
 {
     $tablas = [

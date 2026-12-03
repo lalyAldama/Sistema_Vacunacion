@@ -1,4 +1,5 @@
 <?php
+// Genera y descarga el respaldo permitido para el rol autenticado.
 require_once __DIR__ . "/../config/seguridad.php";
 
 if (empty($_SESSION["id_usuario"])) {

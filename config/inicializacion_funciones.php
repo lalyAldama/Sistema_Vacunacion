@@ -2,12 +2,14 @@
 
 require_once __DIR__ . "/../Inventario_inicial/funciones.php";
 
+/** Devuelve la ruta temporal donde se conserva la autorización de inicialización. */
 function inicializacionRutaAutorizacion(): string
 {
     return dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . "tmp" . DIRECTORY_SEPARATOR
         . "vacunacion-inicializacion-" . hash("sha256", (string)realpath(__DIR__ . "/..")) . ".json";
 }
 
+/** Valida los datos básicos antes de crear la cuenta y la unidad iniciales. */
 function inicializacionVerificarDatos(array $datos): void
 {
     foreach (["unidad" => 150, "usuario" => 50, "nombre" => 100, "ap_pat" => 50, "ap_mat" => 50] as $campo => $limite) {
@@ -27,6 +29,12 @@ function inicializacionVerificarDatos(array $datos): void
     }
 }
 
+/**
+ * Inicializa una base vacía para sede o unidad.
+ *
+ * Usa un bloqueo por base de datos y una transacción para evitar inicializaciones
+ * simultáneas o dejar creados solo algunos de los registros iniciales.
+ */
 function inicializacionEjecutar(mysqli $conexion, string $tipo, array $datos): void
 {
     if (!in_array($tipo, ["sede", "unidad"], true)) {

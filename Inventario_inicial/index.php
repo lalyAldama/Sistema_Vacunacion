@@ -16,6 +16,8 @@ require_once __DIR__ . "/../config/unidad_contexto.php";
 require_once __DIR__ . "/funciones.php";
 $contexto = unidadObtenerContexto($conexion);
 $idUnidad = $contexto["id_unidad"];
+
+// Captura y confirma el saldo de apertura de biológicos y jeringas antes de registrar movimientos.
 inventarioInicialCrearDetalles($conexion);
 
 $stmt = $conexion->prepare("SELECT fecha_corte, confirmado_en FROM INVENTARIO_INICIAL WHERE id_unidad = ?");
@@ -117,7 +119,8 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") === "POST") {
                 throw new RuntimeException("El inventario ya fue confirmado o no está pendiente.");
             }
             foreach (["MOVIMIENTO_BIOLOGICO", "MOVIMIENTO_JERINGA", "APLICACION_VACUNA", "APLICACION_VPH_ANONIMA"] as $tabla) {
-                $stmt = $conexion->prepare("SELECT 1 FROM $tabla WHERE id_unidad = ? LIMIT 1");
+                $filtroLote = $tabla === "APLICACION_VACUNA" ? " AND id_lote IS NOT NULL" : "";
+                $stmt = $conexion->prepare("SELECT 1 FROM $tabla WHERE id_unidad = ?$filtroLote LIMIT 1");
                 $stmt->bind_param("i", $idUnidad);
                 $stmt->execute();
                 $hayMovimientos = $stmt->get_result()->fetch_assoc() !== null;

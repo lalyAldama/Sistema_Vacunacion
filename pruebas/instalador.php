@@ -1,4 +1,5 @@
 <?php
+// Prueba el instalador con bases temporales y verifica sus guardas y resultados de configuración.
 if (PHP_SAPI !== "cli") {
     exit(2);
 }

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once "../config/conexion.php";
+
+// Lista las cuentas de coordinación almacenadas en la base central.
 $conexionCentral = $conexion;
 $sqlCoordinadores = "SELECT
             u.id_usuario,

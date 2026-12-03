@@ -12,6 +12,7 @@ if (($_SESSION["nombre_rol"] ?? "") !== "Administrador_unidad") {
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/unidad_contexto.php";
 
+// Limita las acciones a cuentas de personal asignadas a la unidad de la sesión.
 $conexionUnidad = $conexion;
 $unidad = unidadObtenerContexto($conexionUnidad);
 $idUnidad = (int)$unidad["id_unidad"];

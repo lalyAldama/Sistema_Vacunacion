@@ -111,9 +111,11 @@ if (!$temporadaActiva) {
     exit;
 }
 
+/** Escapa un valor para mostrarlo en HTML. */
 function h($valor): string {
     return htmlspecialchars((string)($valor ?? ''), ENT_QUOTES, 'UTF-8');
 }
+/** Devuelve edad en años y meses totales, o valores nulos si la fecha no es válida. */
 function edadDetalle(?string $fecha): array {
     if (!$fecha || $fecha === '0000-00-00') return [null, null];
     try {
@@ -126,11 +128,13 @@ function edadDetalle(?string $fecha): array {
         return [null, null];
     }
 }
+/** Convierte una fecha válida al formato día/mes/año. */
 function fechaDMY(?string $fecha): string {
     if (!$fecha || $fecha === '0000-00-00') return '';
     $t = strtotime($fecha);
     return $t ? date('d/m/Y', $t) : '';
 }
+/** Comprueba si la fecha recibida corresponde al día actual. */
 function esFechaDeHoy(?string $fecha): bool {
     return $fecha !== null && substr($fecha, 0, 10) === date('Y-m-d');
 }
@@ -209,6 +213,7 @@ $stmtPacientes->close();
 
 // Buscar aplicaciones relacionadas con biológicos cuyo nombre incluya INFLUENZA, COVID o NEUMO.
 // Los nombres se identifican desde BIOLOGICO, sin asumir IDs fijos del catálogo.
+/** Obtiene las aplicaciones del paciente para los biológicos que se muestran en este módulo. */
 function obtenerAplicaciones(mysqli $conexion, string $idPaciente, int $idUnidad): array {
     $sql = "SELECT av.fecha_aplicacion, av.dosis_cero, av.observaciones,
                    b.nombre_biologico, d.nombre_dosis, l.numero_lote
@@ -222,6 +227,7 @@ function obtenerAplicaciones(mysqli $conexion, string $idPaciente, int $idUnidad
             LEFT JOIN LOTE l ON l.id_lote = av.id_lote
             WHERE av.id_paciente = ?
               AND av.id_unidad = ?
+              AND av.id_lote IS NOT NULL
               AND (UPPER(b.nombre_biologico) LIKE '%INFLUENZA%'
                    OR UPPER(b.nombre_biologico) LIKE '%COVID%'
                    OR UPPER(b.nombre_biologico) LIKE '%NEUMO%')
@@ -275,7 +281,7 @@ if ($busqueda !== '') {
 .dato-admin-influenza .admin-valor{flex:1;min-width:0;min-height:17px;border-bottom:1px solid #555;padding:1px 3px;overflow-wrap:anywhere}
 .datos-inferiores-influenza{grid-column:1/-1;display:grid;grid-template-columns:.8fr .8fr 1.3fr 1fr;border-top:1px solid #777;padding:3px 5px;gap:5px}
 .datos-inferiores-influenza .dato-admin-influenza{border:0}
-.tabla-scroll{overflow-x:auto}
+.tabla-scroll{max-height:75vh;overflow:auto}
 .censo-influenza{border-collapse:collapse;width:max-content;min-width:2600px;table-layout:fixed;font-size:10px;background:#fff}
 .censo-influenza th,.censo-influenza td{border:1px solid #555;padding:3px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
 .censo-influenza th{background:#d9e2f3;font-weight:bold}
@@ -296,7 +302,7 @@ if ($busqueda !== '') {
 .encabezado-editable [contenteditable="true"]:hover{background:#fffbea;outline:1px dashed #aaa}
 .encabezado-editable [contenteditable="true"]:focus{background:#fffbea;outline:1px dashed #4472c4}
 @media(max-width:800px){.datos-administrativos{grid-template-columns:1fr}.bloque-admin-influenza,.datos-inferiores-influenza{grid-column:1}.datos-inferiores-influenza{grid-template-columns:1fr 1fr}.logos-institucionales-influenza{width:72%;max-width:100%;max-height:34px}}
-@media print{body{background:#fff;padding:0}.barra-superior,.panel-filtros,.aviso-influenza,.pie-influenza{display:none!important}.encabezado-influenza{break-inside:avoid}.tabla-scroll{overflow:visible}.censo-influenza{font-size:8px}}
+@media print{body{background:#fff;padding:0}.barra-superior,.panel-filtros,.aviso-influenza,.pie-influenza{display:none!important}.encabezado-influenza{break-inside:avoid}.tabla-scroll{max-height:none;overflow:visible}.censo-influenza{font-size:8px}}
 </style>
 <link rel="stylesheet" href="../css/tema_reportes.css">
 </head>

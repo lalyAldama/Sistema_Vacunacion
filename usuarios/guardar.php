@@ -3,6 +3,7 @@ require_once __DIR__ . "/../config/seguridad_administrador.php";
 require_once __DIR__ . "/../config/conexion.php";
 require_once __DIR__ . "/../config/conexion_unidad.php";
 
+// El rol determina la base donde se crea la cuenta; el nombre de usuario se valida en ambas bases.
 $conexionCentral = $conexion;
 $conexionUnidad = null;
 try {

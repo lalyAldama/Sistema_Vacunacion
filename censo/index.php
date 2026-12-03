@@ -18,11 +18,13 @@ unidadAsegurarUnidadEnPacienteCenso($conexion);
 censoHistorialAsegurarTabla($conexion);
 censoAsegurarTablaConfiguracion($conexion);
 
+/** Escapa un valor para incluirlo de forma segura en la página del censo. */
 function e($valor)
 {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
+/** Escapa las observaciones y resalta las marcas de reemplazo que registra el sistema. */
 function renderizarObservaciones($observaciones)
 {
     $texto = e($observaciones);
@@ -39,6 +41,7 @@ function renderizarObservaciones($observaciones)
     return nl2br($texto);
 }
 
+/** Convierte una fecha en sus componentes día, mes y año para mostrarla por separado. */
 function fechaDMY($fecha)
 {
     if (empty($fecha)) {
@@ -53,6 +56,7 @@ function fechaDMY($fecha)
     return [date("d", $ts), date("m", $ts), date("Y", $ts)];
 }
 
+/** Devuelve una fecha válida en formato día/mes/año o una cadena vacía. */
 function fechaCompleta($fecha)
 {
     if (empty($fecha)) {
@@ -63,6 +67,7 @@ function fechaCompleta($fecha)
     return $ts === false ? "" : date("d/m/Y", $ts);
 }
 
+/** Formatea la edad como años/meses; devuelve vacío si falta o no se puede leer la fecha. */
 function edadAAmm($fechaNacimiento)
 {
     if (empty($fechaNacimiento)) {
@@ -79,6 +84,7 @@ function edadAAmm($fechaNacimiento)
     }
 }
 
+/** Indica si la fecha recibida corresponde al día actual. */
 function esHoy($fecha)
 {
     return !empty($fecha) && $fecha === date("Y-m-d");
@@ -88,8 +94,16 @@ $idCenso = isset($_GET["censo"]) ? (int)$_GET["censo"] : 0;
 $buscar = isset($_GET["buscar"]) ? trim($_GET["buscar"]) : "";
 $idPacienteSolicitado = isset($_GET["id_paciente"]) ? trim($_GET["id_paciente"]) : "";
 $censosCatalogo = [];
+// En la sede, los censos creados por ella solo se comparten con las unidades;
+// se muestran únicamente si la unidad seleccionada ya tiene pacientes en ellos.
+$filtroCensosSede = $soloConsultaCenso
+    ? " WHERE id_censo IN (1, 2, 3) OR EXISTS (
+            SELECT 1 FROM PACIENTE_CENSO pc
+            WHERE pc.id_censo = CENSO.id_censo AND pc.id_unidad = " . (int)$idUnidad . "
+        )"
+    : "";
 $resultadoCensosCatalogo = $conexion->query(
-    "SELECT id_censo, nombre_censo FROM CENSO ORDER BY id_censo"
+    "SELECT id_censo, nombre_censo FROM CENSO" . $filtroCensosSede . " ORDER BY id_censo"
 );
 if (!$resultadoCensosCatalogo) {
     http_response_code(500);
@@ -470,7 +484,7 @@ if (count($pacientes) > 0 && !$modoResultadosBusqueda) {
             ON eb.id_esquema_biologico = ebd.id_esquema_biologico
         INNER JOIN BIOLOGICO b ON b.id_biologico = eb.id_biologico
         INNER JOIN DOSIS d ON d.id_dosis = ebd.id_dosis
-        INNER JOIN LOTE l
+        LEFT JOIN LOTE l
             ON l.id_lote = av.id_lote
         WHERE av.id_unidad = $idUnidad
           AND av.id_paciente IN ($listaIds)
@@ -503,7 +517,7 @@ if (count($pacientes) > 0 && !$modoResultadosBusqueda) {
                 $observacionesPaciente[$idPaciente][] = "Aplicación de esquema anterior: "
                     . $aplicacion["nombre_biologico"] . " - " . $aplicacion["nombre_dosis"]
                     . " (" . fechaCompleta($aplicacion["fecha_aplicacion"])
-                    . ", lote " . $aplicacion["numero_lote"] . ")";
+                    . ", lote " . ($aplicacion["numero_lote"] ?? "solo registro") . ")";
             }
 
             if (!empty(trim((string)$aplicacion["observaciones"]))) {

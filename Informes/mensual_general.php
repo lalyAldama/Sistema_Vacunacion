@@ -15,11 +15,13 @@ if (!is_array($datosPaloteo)) {
     die("No fue posible obtener los conteos del periodo.");
 }
 
+/** Escapa los valores que se muestran en el informe mensual. */
 function escaparInforme($valor)
 {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
 }
 
+/** Normaliza nombres y etiquetas para comparar renglones con el catálogo oficial. */
 function textoNormalizadoInforme($valor)
 {
     $valor = mb_strtolower(trim((string)$valor), "UTF-8");
@@ -35,6 +37,7 @@ function textoNormalizadoInforme($valor)
     return trim(preg_replace('/[^a-z0-9]+/', ' ', $valor));
 }
 
+/** Convierte una columna de Excel (por ejemplo, AB) a su número ordinal. */
 function columnaNumeroInforme($columna)
 {
     $numero = 0;
@@ -44,6 +47,7 @@ function columnaNumeroInforme($columna)
     return $numero;
 }
 
+/** Convierte el número ordinal de una columna a la notación de Excel. */
 function columnaLetraInforme($numero)
 {
     $columna = "";
@@ -55,6 +59,7 @@ function columnaLetraInforme($numero)
     return $columna;
 }
 
+/** Lee el contenido de una celda XLSX, resolviendo cadenas compartidas e insertadas. */
 function leerCeldaInforme($celdas, $cadenas, $coordenada)
 {
     if (!isset($celdas[$coordenada])) {
@@ -79,6 +84,7 @@ function leerCeldaInforme($celdas, $cadenas, $coordenada)
     return $valor ? $valor->textContent : "";
 }
 
+/** Lee el valor de la celda principal cuando la coordenada pertenece a un rango combinado. */
 function leerCeldaFusionadaInforme($columna, $fila, $celdas, $cadenas, $fusiones)
 {
     $numeroColumna = columnaNumeroInforme($columna);
@@ -100,6 +106,7 @@ function leerCeldaFusionadaInforme($columna, $fila, $celdas, $cadenas, $fusiones
     return leerCeldaInforme($celdas, $cadenas, $columna . $fila);
 }
 
+/** Convierte los estilos de celda de la plantilla XLSX en reglas CSS para su vista HTML. */
 function extraerEstilosInforme($xml, $espacio)
 {
     $documento = new DOMDocument();
@@ -226,6 +233,7 @@ function extraerEstilosInforme($xml, $espacio)
     return $estilos;
 }
 
+/** Suma conteos automáticos y ajustes del renglón para el informe mensual. */
 function conteosRenglonInforme($id, $datosPaloteo)
 {
     $automaticos = $datosPaloteo["automaticos"][$id];
@@ -248,6 +256,7 @@ function conteosRenglonInforme($id, $datosPaloteo)
     ];
 }
 
+/** Lee la hoja, las celdas, las combinaciones y los estilos de la plantilla mensual oficial. */
 function cargarPlantillaInforme($ruta, $mes, $meses)
 {
     if (!is_file($ruta)) {
@@ -376,6 +385,7 @@ function cargarPlantillaInforme($ruta, $mes, $meses)
     ];
 }
 
+/** Relaciona las claves del paloteo con los renglones y códigos presentes en la plantilla oficial. */
 function obtenerRenglonesOficialesInforme($plantilla, $datosPaloteo)
 {
     $renglonesPaloteo = $datosPaloteo["renglones"];
@@ -530,6 +540,7 @@ function obtenerRenglonesOficialesInforme($plantilla, $datosPaloteo)
     ];
 }
 
+/** Construye las filas HTML del informe respetando las celdas combinadas y estilos de la plantilla. */
 function construirVistaOficialInforme(
     $plantilla,
     $reporte,
@@ -625,6 +636,7 @@ function construirVistaOficialInforme(
     return $filasVista;
 }
 
+/** Escribe texto o número en una celda del XML de la hoja de cálculo. */
 function establecerValorCeldaInforme($documento, &$celdas, $coordenada, $valor)
 {
     $espacio = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -671,6 +683,7 @@ function establecerValorCeldaInforme($documento, &$celdas, $coordenada, $valor)
     $celda->appendChild($inline);
 }
 
+/** Define en el libro XLSX el rango de filas que debe salir en el área de impresión. */
 function establecerAreaImpresionInforme($xml, $inicio, $fin)
 {
     $espacio = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -701,6 +714,7 @@ function establecerAreaImpresionInforme($xml, $inicio, $fin)
     return $documento->saveXML();
 }
 
+/** Actualiza la plantilla con conteos y encabezados para entregar el Excel mensual. */
 function prepararArchivoExcelInforme(
     $plantilla,
     $reporte,
@@ -809,6 +823,7 @@ function prepararArchivoExcelInforme(
     return $documento->saveXML();
 }
 
+/** Lee y limita un dato de encabezado enviado por la URL. */
 function valorCabeceraInforme($nombre, $valorPredeterminado, $longitudMaxima)
 {
     $valor = $_GET[$nombre] ?? $valorPredeterminado;
@@ -1023,14 +1038,18 @@ if ($reporteInforme["pendientes"]) {
         .dato-editable { display: block; width: 100%; min-width: 35px; padding: 1px; border: 0; background: transparent; color: inherit; font: inherit; }
         .dato-editable:focus { outline: 1px solid #555; background: #fffde8; }
         @media print {
-            @page { size: landscape; margin: 5mm; }
-            body { padding: 0; background: #fff; }
+            @page { size: letter landscape; margin: 8mm; }
+            html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+            .encabezado-reporte { display: none !important; }
             .barra { display: none; }
             .hoja-scroll { overflow: visible; border: 0; }
             .hoja { min-width: 0; padding: 0; }
-            table.formato-oficial { width: 100%; min-width: 0; font-size: 5px; }
-            table.formato-oficial td { height: auto; padding: 0; }
-            .dato-editable { padding: 0; }
+            table.formato-oficial { width: 100%; min-width: 0; font-size: 6.5px; page-break-inside: avoid; }
+            table.formato-oficial tr { page-break-inside: avoid; }
+            table.formato-oficial td { height: auto; padding: 0 1px; line-height: 1.15; }
+            .dato-editable { padding: 0; font-size: inherit; text-align: inherit; appearance: none; -webkit-appearance: none; }
             .advertencia { display: none; }
         }
     </style>

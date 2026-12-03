@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/config/seguridad.php";
 
+// Cierra la sesión y elimina también la cookie para que el navegador deje de enviarla.
 session_unset();
 if (ini_get("session.use_cookies")) {
     $parametrosCookie = session_get_cookie_params();

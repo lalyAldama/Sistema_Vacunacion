@@ -1,4 +1,5 @@
 <?php
+/** Prepara la identidad de sincronización de la instalación y devuelve su UUID estable. */
 function asegurarEsquemaExportacionUnidad($conexion)
 {
     $sqlIdentidad = "CREATE TABLE IF NOT EXISTS INSTALACION_SINCRONIZACION (

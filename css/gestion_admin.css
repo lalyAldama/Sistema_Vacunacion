@@ -1,3 +1,4 @@
+/* Componentes compartidos para formularios y tablas de administración. */
 .gestion-admin {
     min-height: 100vh;
     background:
@@ -96,7 +97,8 @@
 
 .gestion-tabla-contenedor {
     width: 100%;
-    overflow-x: auto;
+    max-height: 75vh;
+    overflow: auto;
     border: 1px solid var(--borde);
     border-radius: 10px;
     background: #FFFFFF;

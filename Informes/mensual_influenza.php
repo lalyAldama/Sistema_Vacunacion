@@ -11,11 +11,8 @@ $mesesInformeInfluenza = [
     5 => "MAYO", 6 => "JUNIO", 7 => "JULIO", 8 => "AGOSTO",
     9 => "SEPTIEMBRE", 10 => "OCTUBRE", 11 => "NOVIEMBRE", 12 => "DICIEMBRE"
 ];
-$mesesTemporadaInfluenza = [10, 11, 12, 1, 2, 3];
-$mesActualInfluenza = (int)date("n");
-$mesPredeterminadoInfluenza = in_array($mesActualInfluenza, $mesesTemporadaInfluenza, true)
-    ? $mesActualInfluenza
-    : 3;
+$mesesTemporadaInfluenza = range(1, 12);
+$mesPredeterminadoInfluenza = (int)date("n");
 $mesValorInfluenza = $_GET["mes"] ?? $mesPredeterminadoInfluenza;
 $anioValorInfluenza = $_GET["anio"] ?? (int)date("Y");
 $mes = (is_string($mesValorInfluenza) || is_int($mesValorInfluenza))
@@ -47,11 +44,13 @@ if (!is_array($datosPaloteoInfluenza)) {
     die("No fue posible obtener los conteos de influenza del periodo.");
 }
 
+/** Escapa valores que se muestran en el informe mensual de influenza. */
 function escaparMensualInfluenza($valor)
 {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
 }
 
+/** Convierte una letra de columna de Excel a su número ordinal. */
 function columnaNumeroMensualInfluenza($columna)
 {
     $numero = 0;
@@ -61,6 +60,7 @@ function columnaNumeroMensualInfluenza($columna)
     return $numero;
 }
 
+/** Convierte un número ordinal a la letra de columna de Excel. */
 function columnaLetraMensualInfluenza($numero)
 {
     $columna = "";
@@ -72,6 +72,7 @@ function columnaLetraMensualInfluenza($numero)
     return $columna;
 }
 
+/** Lee una celda de la hoja XLSX y resuelve las cadenas compartidas cuando corresponde. */
 function leerCeldaMensualInfluenza($celdas, $cadenas, $coordenada)
 {
     if (!isset($celdas[$coordenada])) {
@@ -97,6 +98,7 @@ function leerCeldaMensualInfluenza($celdas, $cadenas, $coordenada)
     return $valor->textContent;
 }
 
+/** Crea o actualiza una celda de la plantilla XLSX con el valor indicado. */
 function asignarCeldaMensualInfluenza($documento, $xpath, $coordenada, $valor, $esTexto)
 {
     $espacio = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -552,7 +554,7 @@ foreach ($xpathHojaInfluenza->query("//x:cols/x:col") as $columna) {
         <div class="encabezado-reporte__contenido">
             <span class="encabezado-reporte__seccion">Informe mensual</span>
             <h1>Aplicación de influenza</h1>
-            <p>Temporada de octubre a marzo · <?php echo escaparMensualInfluenza($nombreMesInforme . " " . $anio); ?></p>
+            <p><?php echo escaparMensualInfluenza($nombreMesInforme . " " . $anio); ?></p>
         </div>
     </header>
     <form id="formulario-mensual-influenza" method="get" action="mensual_influenza.php">
@@ -590,9 +592,8 @@ foreach ($xpathHojaInfluenza->query("//x:cols/x:col") as $columna) {
 
     <?php if ($mesNoDisponibleInfluenza): ?>
         <p class="mensaje-error" role="status">
-            El paloteo de influenza está disponible de octubre a marzo.
-            Se muestra <?php echo escaparMensualInfluenza($nombreMesInforme); ?>;
-            puedes elegir otro mes de temporada.
+            El mes indicado no es válido.
+            Se muestra <?php echo escaparMensualInfluenza($nombreMesInforme); ?>.
         </p>
     <?php endif; ?>
 
